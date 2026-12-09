@@ -1,0 +1,230 @@
+{
+  "type": "FeatureCollection",
+  "source_url": "https://www.citylines.co/api/ho-chi-minh-city/raw_source/stations",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.69738,
+          10.7706
+        ]
+      },
+      "properties": {
+        "id": "M1-01",
+        "name": "Bến Thành",
+        "sequence": 1,
+        "mode": "metro"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.70215,
+          10.77547
+        ]
+      },
+      "properties": {
+        "id": "M1-02",
+        "name": "Nhà hát Thành phố",
+        "sequence": 2,
+        "mode": "metro"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.708,
+          10.7816
+        ]
+      },
+      "properties": {
+        "id": "M1-03",
+        "name": "Ba Son",
+        "sequence": 3,
+        "mode": "metro"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.71554,
+          10.79613
+        ]
+      },
+      "properties": {
+        "id": "M1-04",
+        "name": "Công viên Văn Thánh",
+        "sequence": 4,
+        "mode": "metro"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7233,
+          10.79862
+        ]
+      },
+      "properties": {
+        "id": "M1-05",
+        "name": "Tân Cảng",
+        "sequence": 5,
+        "mode": "metro"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.73368,
+          10.80053
+        ]
+      },
+      "properties": {
+        "id": "M1-06",
+        "name": "Thảo Điền",
+        "sequence": 6,
+        "mode": "metro"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.74234,
+          10.80215
+        ]
+      },
+      "properties": {
+        "id": "M1-07",
+        "name": "An Phú",
+        "sequence": 7,
+        "mode": "metro"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.75529,
+          10.80854
+        ]
+      },
+      "properties": {
+        "id": "M1-08",
+        "name": "Rạch Chiếc",
+        "sequence": 8,
+        "mode": "metro"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7582,
+          10.82146
+        ]
+      },
+      "properties": {
+        "id": "M1-09",
+        "name": "Phước Long",
+        "sequence": 9,
+        "mode": "metro"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.76389,
+          10.83266
+        ]
+      },
+      "properties": {
+        "id": "M1-10",
+        "name": "Bình Thái",
+        "sequence": 10,
+        "mode": "metro"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.77167,
+          10.84641
+        ]
+      },
+      "properties": {
+        "id": "M1-11",
+        "name": "Thủ Đức",
+        "sequence": 11,
+        "mode": "metro"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.78889,
+          10.85905
+        ]
+      },
+      "properties": {
+        "id": "M1-12",
+        "name": "Khu Công nghệ cao",
+        "sequence": 12,
+        "mode": "metro"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.80126,
+          10.86634
+        ]
+      },
+      "properties": {
+        "id": "M1-13",
+        "name": "Đại học Quốc gia",
+        "sequence": 13,
+        "mode": "metro"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.81411,
+          10.87952
+        ]
+      },
+      "properties": {
+        "id": "M1-14",
+        "name": "Bến xe Suối Tiên",
+        "sequence": 14,
+        "mode": "metro"
+      }
+    }
+  ]
+}

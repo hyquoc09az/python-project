@@ -1,0 +1,27 @@
+{
+  "kind": "simulated",
+  "seed": 24,
+  "route_refs": [
+    "153",
+    "154",
+    "155",
+    "156V"
+  ],
+  "timezone": "Asia/Ho_Chi_Minh",
+  "periods": {
+    "morning_peak": "07:00–08:59",
+    "off_peak": "11:00–14:59",
+    "evening_peak": "17:00–18:59"
+  },
+  "weather_categories": [
+    "dry",
+    "rain",
+    "heavy_rain"
+  ],
+  "delay_definition": "Trễ ít nhất 3 phút tại điểm quan sát của chuyến",
+  "probability": "0.12 cơ sở + 0.22 giờ cao điểm + 0.18 mưa hoặc 0.35 mưa lớn + 0.02 × chỉ số tuyến (0–3).",
+  "samples_per_route_period_weather": 32,
+  "when_delayed": "Chọn 3–12 phút, cộng 2 phút nếu mưa lớn",
+  "when_not_delayed": "Chọn 0–2 phút",
+  "split_note": "Các hàng được phân tầng. Dùng để thử quy trình Bayes. Cần log thực tế để đánh giá dự báo."
+}

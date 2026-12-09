@@ -1,0 +1,366 @@
+{
+  "metadata": {
+    "author": "Phạm Đỗ Nhật Tâm",
+    "case_name": "Pilot_Bus153_Metro1_AnPhu",
+    "fare_mode": "cashless_vnd",
+    "source_note": "Gia ve Metro so 1 theo QD 5327/QD-UBND; buyt dien 153 gia 5000 VND/luot"
+  },
+  "routes": {
+    "153_DI": {
+      "mode": "bus",
+      "wait_min": 8.0,
+      "flat_fare_vnd": 5000
+    },
+    "153_VE": {
+      "mode": "bus",
+      "wait_min": 8.0,
+      "flat_fare_vnd": 5000
+    },
+    "M1_DI": {
+      "mode": "metro",
+      "wait_min": 4.0,
+      "fare_type": "matrix"
+    },
+    "M1_VE": {
+      "mode": "metro",
+      "wait_min": 4.0,
+      "fare_type": "matrix"
+    }
+  },
+  "waits": {
+    "153_DI": 8.0,
+    "153_VE": 8.0,
+    "M1_DI": 4.0,
+    "M1_VE": 4.0
+  },
+  "fares": {
+    "153_DI": {
+      "type": "flat",
+      "amount": 5000,
+      "source": "Gia ve Metro so 1 theo QD 5327/QD-UBND; buyt dien 153 gia 5000 VND/luot"
+    },
+    "153_VE": {
+      "type": "flat",
+      "amount": 5000,
+      "source": "Gia ve Metro so 1 theo QD 5327/QD-UBND; buyt dien 153 gia 5000 VND/luot"
+    },
+    "M1_DI": {
+      "type": "od",
+      "source": "Gia ve Metro so 1 theo QD 5327/QD-UBND; buyt dien 153 gia 5000 VND/luot",
+      "prices": {
+        "METRO_AN_PHU": {
+          "METRO_BEN_THANH": 6000,
+          "METRO_NHA_HAT_TP": 6000,
+          "METRO_BA_SON": 6000,
+          "METRO_TAN_CANG": 6000,
+          "METRO_THAO_DIEN": 6000,
+          "METRO_THU_DUC": 6000
+        }
+      }
+    },
+    "M1_VE": {
+      "type": "od",
+      "source": "Gia ve Metro so 1 theo QD 5327/QD-UBND; buyt dien 153 gia 5000 VND/luot",
+      "prices": {
+        "METRO_AN_PHU": {
+          "METRO_BEN_THANH": 6000,
+          "METRO_NHA_HAT_TP": 6000,
+          "METRO_BA_SON": 6000,
+          "METRO_TAN_CANG": 6000,
+          "METRO_THAO_DIEN": 6000,
+          "METRO_THU_DUC": 6000
+        }
+      }
+    }
+  },
+  "nodes": [
+    {
+      "id": "B153_BINH_AN_DI",
+      "name": "Bến tàu thủy Bình An (Chiều đi)",
+      "lat": 10.7924,
+      "lon": 106.7285
+    },
+    {
+      "id": "B153_AN_PHU_DI",
+      "name": "Trạm Cạnh Ga Metro An Phú (Chiều đi)",
+      "lat": 10.8016,
+      "lon": 106.7418
+    },
+    {
+      "id": "B153_GLOBAL_CITY_DI",
+      "name": "The Global City (Chiều đi)",
+      "lat": 10.7980,
+      "lon": 106.7745
+    },
+    {
+      "id": "B153_GLOBAL_CITY_VE",
+      "name": "The Global City (Chiều về)",
+      "lat": 10.7981,
+      "lon": 106.7744
+    },
+    {
+      "id": "B153_AN_PHU_VE",
+      "name": "Trạm Cạnh Ga Metro An Phú (Chiều về)",
+      "lat": 10.8025,
+      "lon": 106.7419
+    },
+    {
+      "id": "B153_BINH_AN_VE",
+      "name": "Bến tàu thủy Bình An (Chiều về)",
+      "lat": 10.7925,
+      "lon": 106.7284
+    },
+    {
+      "id": "METRO_BEN_THANH",
+      "name": "Ga Metro Bến Thành",
+      "lat": 10.7714,
+      "lon": 106.6980
+    },
+    {
+      "id": "METRO_NHA_HAT_TP",
+      "name": "Ga Nhà hát Thành phố",
+      "lat": 10.7768,
+      "lon": 106.7032
+    },
+    {
+      "id": "METRO_BA_SON",
+      "name": "Ga Metro Ba Son",
+      "lat": 10.7813,
+      "lon": 106.7077
+    },
+    {
+      "id": "METRO_TAN_CANG",
+      "name": "Ga Tân Cảng",
+      "lat": 10.7985,
+      "lon": 106.7235
+    },
+    {
+      "id": "METRO_THAO_DIEN",
+      "name": "Ga Thảo Điền",
+      "lat": 10.8005,
+      "lon": 106.7336
+    },
+    {
+      "id": "METRO_AN_PHU",
+      "name": "Ga An Phú",
+      "lat": 10.8021,
+      "lon": 106.7422
+    },
+    {
+      "id": "METRO_THU_DUC",
+      "name": "Ga Metro Ngã Tư Thủ Đức",
+      "lat": 10.8462,
+      "lon": 106.7716
+    }
+  ],
+  "edges": [
+    {
+      "from": "B153_BINH_AN_DI",
+      "to": "B153_AN_PHU_DI",
+      "route": "153_DI",
+      "route_id": "153_DI",
+      "mode": "bus",
+      "distance_km": 2.6,
+      "time_min": 7.0,
+      "minutes": 7.0
+    },
+    {
+      "from": "B153_AN_PHU_DI",
+      "to": "B153_GLOBAL_CITY_DI",
+      "route": "153_DI",
+      "route_id": "153_DI",
+      "mode": "bus",
+      "distance_km": 4.2,
+      "time_min": 11.0,
+      "minutes": 11.0
+    },
+    {
+      "from": "B153_GLOBAL_CITY_VE",
+      "to": "B153_AN_PHU_VE",
+      "route": "153_VE",
+      "route_id": "153_VE",
+      "mode": "bus",
+      "distance_km": 4.2,
+      "time_min": 11.0,
+      "minutes": 11.0
+    },
+    {
+      "from": "B153_AN_PHU_VE",
+      "to": "B153_BINH_AN_VE",
+      "route": "153_VE",
+      "route_id": "153_VE",
+      "mode": "bus",
+      "distance_km": 2.6,
+      "time_min": 7.0,
+      "minutes": 7.0
+    },
+    {
+      "from": "B153_AN_PHU_DI",
+      "to": "METRO_AN_PHU",
+      "route": "WALK",
+      "route_id": null,
+      "mode": "walk",
+      "distance_km": 0.10,
+      "time_min": 1.5,
+      "minutes": 1.5
+    },
+    {
+      "from": "METRO_AN_PHU",
+      "to": "B153_AN_PHU_DI",
+      "route": "WALK",
+      "route_id": null,
+      "mode": "walk",
+      "distance_km": 0.10,
+      "time_min": 1.5,
+      "minutes": 1.5
+    },
+    {
+      "from": "B153_AN_PHU_VE",
+      "to": "METRO_AN_PHU",
+      "route": "WALK",
+      "route_id": null,
+      "mode": "walk",
+      "distance_km": 0.12,
+      "time_min": 2.0,
+      "minutes": 2.0
+    },
+    {
+      "from": "METRO_AN_PHU",
+      "to": "B153_AN_PHU_VE",
+      "route": "WALK",
+      "route_id": null,
+      "mode": "walk",
+      "distance_km": 0.12,
+      "time_min": 2.0,
+      "minutes": 2.0
+    },
+    {
+      "from": "METRO_AN_PHU",
+      "to": "METRO_THAO_DIEN",
+      "route": "M1_VE",
+      "route_id": "M1_VE",
+      "mode": "metro",
+      "distance_km": 1.0,
+      "time_min": 2.0,
+      "minutes": 2.0
+    },
+    {
+      "from": "METRO_THAO_DIEN",
+      "to": "METRO_TAN_CANG",
+      "route": "M1_VE",
+      "route_id": "M1_VE",
+      "mode": "metro",
+      "distance_km": 1.2,
+      "time_min": 2.5,
+      "minutes": 2.5
+    },
+    {
+      "from": "METRO_TAN_CANG",
+      "to": "METRO_BA_SON",
+      "route": "M1_VE",
+      "route_id": "M1_VE",
+      "mode": "metro",
+      "distance_km": 2.6,
+      "time_min": 4.5,
+      "minutes": 4.5
+    },
+    {
+      "from": "METRO_BA_SON",
+      "to": "METRO_NHA_HAT_TP",
+      "route": "M1_VE",
+      "route_id": "M1_VE",
+      "mode": "metro",
+      "distance_km": 0.8,
+      "time_min": 1.5,
+      "minutes": 1.5
+    },
+    {
+      "from": "METRO_NHA_HAT_TP",
+      "to": "METRO_BEN_THANH",
+      "route": "M1_VE",
+      "route_id": "M1_VE",
+      "mode": "metro",
+      "distance_km": 0.7,
+      "time_min": 1.5,
+      "minutes": 1.5
+    },
+    {
+      "from": "METRO_BEN_THANH",
+      "to": "METRO_NHA_HAT_TP",
+      "route": "M1_DI",
+      "route_id": "M1_DI",
+      "mode": "metro",
+      "distance_km": 0.7,
+      "time_min": 1.5,
+      "minutes": 1.5
+    },
+    {
+      "from": "METRO_NHA_HAT_TP",
+      "to": "METRO_BA_SON",
+      "route": "M1_DI",
+      "route_id": "M1_DI",
+      "mode": "metro",
+      "distance_km": 0.8,
+      "time_min": 1.5,
+      "minutes": 1.5
+    },
+    {
+      "from": "METRO_BA_SON",
+      "to": "METRO_TAN_CANG",
+      "route": "M1_DI",
+      "route_id": "M1_DI",
+      "mode": "metro",
+      "distance_km": 2.6,
+      "time_min": 4.5,
+      "minutes": 4.5
+    },
+    {
+      "from": "METRO_TAN_CANG",
+      "to": "METRO_THAO_DIEN",
+      "route": "M1_DI",
+      "route_id": "M1_DI",
+      "mode": "metro",
+      "distance_km": 1.2,
+      "time_min": 2.5,
+      "minutes": 2.5
+    },
+    {
+      "from": "METRO_THAO_DIEN",
+      "to": "METRO_AN_PHU",
+      "route": "M1_DI",
+      "route_id": "M1_DI",
+      "mode": "metro",
+      "distance_km": 1.0,
+      "time_min": 2.0,
+      "minutes": 2.0
+    },
+    {
+      "from": "METRO_AN_PHU",
+      "to": "METRO_THU_DUC",
+      "route": "M1_DI",
+      "route_id": "M1_DI",
+      "mode": "metro",
+      "distance_km": 6.1,
+      "time_min": 9.5,
+      "minutes": 9.5
+    },
+    {
+      "from": "METRO_THU_DUC",
+      "to": "METRO_AN_PHU",
+      "route": "M1_VE",
+      "route_id": "M1_VE",
+      "mode": "metro",
+      "distance_km": 6.1,
+      "time_min": 9.5,
+      "minutes": 9.5
+    }
+  ],
+  "metro_fares_cashless_from_an_phu": {
+    "METRO_BEN_THANH": 6000,
+    "METRO_NHA_HAT_TP": 6000,
+    "METRO_BA_SON": 6000,
+    "METRO_TAN_CANG": 6000,
+    "METRO_THAO_DIEN": 6000,
+    "METRO_THU_DUC": 6000
+  }
+}

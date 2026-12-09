@@ -1,0 +1,1125 @@
+{
+  "schema_version": 1,
+  "scope": "multimodal_metro1_bus4routes_walk",
+  "metadata": {
+    "author": "Phạm Đỗ Nhật Tâm",
+    "case_name": "Do_Thi_Da_Phuong_Thuc_HCM",
+    "fare_mode": "cashless_vnd",
+    "source_note": "Metro so 1 theo QD 5327/QD-UBND; buyt dien 153 gia 5000 VND/luot; buyt 154, 155, 156V theo TTQL Giao thong cong cong TPHCM va Moovit"
+  },
+  "routes": {
+    "M1": {
+      "mode": "metro",
+      "wait_min": 3.0,
+      "fare_type": "matrix"
+    },
+    "153_DI": {
+      "mode": "bus",
+      "bus_ref": "153",
+      "wait_min": 8.0,
+      "flat_fare_vnd": 5000
+    },
+    "153_VE": {
+      "mode": "bus",
+      "bus_ref": "153",
+      "wait_min": 8.0,
+      "flat_fare_vnd": 5000
+    },
+    "154_DI": {
+      "mode": "bus",
+      "bus_ref": "154",
+      "wait_min": 8.0,
+      "flat_fare_vnd": 6000
+    },
+    "154_VE": {
+      "mode": "bus",
+      "bus_ref": "154",
+      "wait_min": 8.0,
+      "flat_fare_vnd": 6000
+    },
+    "155_VONG": {
+      "mode": "bus",
+      "bus_ref": "155",
+      "wait_min": 7.5,
+      "flat_fare_vnd": 5000
+    },
+    "156V_VONG": {
+      "mode": "bus",
+      "bus_ref": "156V",
+      "wait_min": 7.5,
+      "flat_fare_vnd": 5000
+    }
+  },
+  "waits": {
+    "M1": 3.0,
+    "153_DI": 8.0,
+    "153_VE": 8.0,
+    "154_DI": 8.0,
+    "154_VE": 8.0,
+    "155_VONG": 7.5,
+    "156V_VONG": 7.5
+  },
+  "fares": {
+    "M1": {
+      "type": "od",
+      "source": "https://cdn.thuvienphapluat.vn/uploads/Hoidapphapluat/2024/NTKL/21112024/gia-ve-theo-luot-1.jpg",
+      "payment": "cashless",
+      "prices": {
+        "M1-01": {
+          "M1-01": 0,
+          "M1-02": 6000,
+          "M1-03": 6000,
+          "M1-04": 6000,
+          "M1-05": 6000,
+          "M1-06": 6000,
+          "M1-07": 6000,
+          "M1-08": 8000,
+          "M1-09": 9000,
+          "M1-10": 11000,
+          "M1-11": 13000,
+          "M1-12": 15000,
+          "M1-13": 17000,
+          "M1-14": 19000
+        },
+        "M1-02": {
+          "M1-01": 6000,
+          "M1-02": 0,
+          "M1-03": 6000,
+          "M1-04": 6000,
+          "M1-05": 6000,
+          "M1-06": 6000,
+          "M1-07": 6000,
+          "M1-08": 7000,
+          "M1-09": 9000,
+          "M1-10": 10000,
+          "M1-11": 12000,
+          "M1-12": 15000,
+          "M1-13": 16000,
+          "M1-14": 19000
+        },
+        "M1-03": {
+          "M1-01": 6000,
+          "M1-02": 6000,
+          "M1-03": 0,
+          "M1-04": 6000,
+          "M1-05": 6000,
+          "M1-06": 6000,
+          "M1-07": 6000,
+          "M1-08": 6000,
+          "M1-09": 8000,
+          "M1-10": 9000,
+          "M1-11": 11000,
+          "M1-12": 14000,
+          "M1-13": 15000,
+          "M1-14": 17000
+        },
+        "M1-04": {
+          "M1-01": 6000,
+          "M1-02": 6000,
+          "M1-03": 6000,
+          "M1-04": 0,
+          "M1-05": 6000,
+          "M1-06": 6000,
+          "M1-07": 6000,
+          "M1-08": 6000,
+          "M1-09": 6000,
+          "M1-10": 7000,
+          "M1-11": 9000,
+          "M1-12": 12000,
+          "M1-13": 13000,
+          "M1-14": 16000
+        },
+        "M1-05": {
+          "M1-01": 6000,
+          "M1-02": 6000,
+          "M1-03": 6000,
+          "M1-04": 6000,
+          "M1-05": 0,
+          "M1-06": 6000,
+          "M1-07": 6000,
+          "M1-08": 6000,
+          "M1-09": 6000,
+          "M1-10": 6000,
+          "M1-11": 8000,
+          "M1-12": 11000,
+          "M1-13": 12000,
+          "M1-14": 15000
+        },
+        "M1-06": {
+          "M1-01": 6000,
+          "M1-02": 6000,
+          "M1-03": 6000,
+          "M1-04": 6000,
+          "M1-05": 6000,
+          "M1-06": 0,
+          "M1-07": 6000,
+          "M1-08": 6000,
+          "M1-09": 6000,
+          "M1-10": 6000,
+          "M1-11": 7000,
+          "M1-12": 9000,
+          "M1-13": 11000,
+          "M1-14": 13000
+        },
+        "M1-07": {
+          "M1-01": 6000,
+          "M1-02": 6000,
+          "M1-03": 6000,
+          "M1-04": 6000,
+          "M1-05": 6000,
+          "M1-06": 6000,
+          "M1-07": 0,
+          "M1-08": 6000,
+          "M1-09": 6000,
+          "M1-10": 6000,
+          "M1-11": 6000,
+          "M1-12": 8000,
+          "M1-13": 10000,
+          "M1-14": 12000
+        },
+        "M1-08": {
+          "M1-01": 8000,
+          "M1-02": 7000,
+          "M1-03": 6000,
+          "M1-04": 6000,
+          "M1-05": 6000,
+          "M1-06": 6000,
+          "M1-07": 6000,
+          "M1-08": 0,
+          "M1-09": 6000,
+          "M1-10": 6000,
+          "M1-11": 6000,
+          "M1-12": 7000,
+          "M1-13": 8000,
+          "M1-14": 10000
+        },
+        "M1-09": {
+          "M1-01": 9000,
+          "M1-02": 9000,
+          "M1-03": 8000,
+          "M1-04": 6000,
+          "M1-05": 6000,
+          "M1-06": 6000,
+          "M1-07": 6000,
+          "M1-08": 6000,
+          "M1-09": 0,
+          "M1-10": 6000,
+          "M1-11": 6000,
+          "M1-12": 6000,
+          "M1-13": 7000,
+          "M1-14": 9000
+        },
+        "M1-10": {
+          "M1-01": 11000,
+          "M1-02": 10000,
+          "M1-03": 9000,
+          "M1-04": 7000,
+          "M1-05": 6000,
+          "M1-06": 6000,
+          "M1-07": 6000,
+          "M1-08": 6000,
+          "M1-09": 6000,
+          "M1-10": 0,
+          "M1-11": 6000,
+          "M1-12": 6000,
+          "M1-13": 6000,
+          "M1-14": 7000
+        },
+        "M1-11": {
+          "M1-01": 13000,
+          "M1-02": 12000,
+          "M1-03": 11000,
+          "M1-04": 9000,
+          "M1-05": 8000,
+          "M1-06": 7000,
+          "M1-07": 6000,
+          "M1-08": 6000,
+          "M1-09": 6000,
+          "M1-10": 6000,
+          "M1-11": 0,
+          "M1-12": 6000,
+          "M1-13": 6000,
+          "M1-14": 6000
+        },
+        "M1-12": {
+          "M1-01": 15000,
+          "M1-02": 15000,
+          "M1-03": 14000,
+          "M1-04": 12000,
+          "M1-05": 11000,
+          "M1-06": 9000,
+          "M1-07": 8000,
+          "M1-08": 7000,
+          "M1-09": 6000,
+          "M1-10": 6000,
+          "M1-11": 6000,
+          "M1-12": 0,
+          "M1-13": 6000,
+          "M1-14": 6000
+        },
+        "M1-13": {
+          "M1-01": 17000,
+          "M1-02": 16000,
+          "M1-03": 15000,
+          "M1-04": 13000,
+          "M1-05": 12000,
+          "M1-06": 11000,
+          "M1-07": 10000,
+          "M1-08": 8000,
+          "M1-09": 7000,
+          "M1-10": 6000,
+          "M1-11": 6000,
+          "M1-12": 6000,
+          "M1-13": 0,
+          "M1-14": 6000
+        },
+        "M1-14": {
+          "M1-01": 19000,
+          "M1-02": 19000,
+          "M1-03": 17000,
+          "M1-04": 16000,
+          "M1-05": 15000,
+          "M1-06": 13000,
+          "M1-07": 12000,
+          "M1-08": 10000,
+          "M1-09": 9000,
+          "M1-10": 7000,
+          "M1-11": 6000,
+          "M1-12": 6000,
+          "M1-13": 6000,
+          "M1-14": 0
+        }
+      }
+    },
+    "153_DI": {
+      "type": "flat",
+      "amount": 5000,
+      "source": "TTQL Giao thong cong cong TPHCM / Moovit"
+    },
+    "153_VE": {
+      "type": "flat",
+      "amount": 5000,
+      "source": "TTQL Giao thong cong cong TPHCM / Moovit"
+    },
+    "154_DI": {
+      "type": "flat",
+      "amount": 6000,
+      "source": "TTQL Giao thong cong cong TPHCM / Moovit"
+    },
+    "154_VE": {
+      "type": "flat",
+      "amount": 6000,
+      "source": "TTQL Giao thong cong cong TPHCM / Moovit"
+    },
+    "155_VONG": {
+      "type": "flat",
+      "amount": 5000,
+      "source": "TTQL Giao thong cong cong TPHCM / Moovit"
+    },
+    "156V_VONG": {
+      "type": "flat",
+      "amount": 5000,
+      "source": "TTQL Giao thong cong cong TPHCM / Moovit"
+    }
+  },
+  "nodes": [
+    {
+      "id": "M1-01",
+      "name": "Bến Thành",
+      "lat": 10.7706,
+      "lon": 106.69738,
+      "sequence": 1,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-02",
+      "name": "Nhà hát Thành phố",
+      "lat": 10.77547,
+      "lon": 106.70215,
+      "sequence": 2,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-03",
+      "name": "Ba Son",
+      "lat": 10.7816,
+      "lon": 106.708,
+      "sequence": 3,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-04",
+      "name": "Công viên Văn Thánh",
+      "lat": 10.79613,
+      "lon": 106.71554,
+      "sequence": 4,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-05",
+      "name": "Tân Cảng",
+      "lat": 10.79862,
+      "lon": 106.7233,
+      "sequence": 5,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-06",
+      "name": "Thảo Điền",
+      "lat": 10.80053,
+      "lon": 106.73368,
+      "sequence": 6,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-07",
+      "name": "An Phú",
+      "lat": 10.80215,
+      "lon": 106.74234,
+      "sequence": 7,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-08",
+      "name": "Rạch Chiếc",
+      "lat": 10.80854,
+      "lon": 106.75529,
+      "sequence": 8,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-09",
+      "name": "Phước Long",
+      "lat": 10.82146,
+      "lon": 106.7582,
+      "sequence": 9,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-10",
+      "name": "Bình Thái",
+      "lat": 10.83266,
+      "lon": 106.76389,
+      "sequence": 10,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-11",
+      "name": "Thủ Đức",
+      "lat": 10.84641,
+      "lon": 106.77167,
+      "sequence": 11,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-12",
+      "name": "Khu Công nghệ cao",
+      "lat": 10.85905,
+      "lon": 106.78889,
+      "sequence": 12,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-13",
+      "name": "Đại học Quốc gia",
+      "lat": 10.86634,
+      "lon": 106.80126,
+      "sequence": 13,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-14",
+      "name": "Bến xe Suối Tiên",
+      "lat": 10.87952,
+      "lon": 106.81411,
+      "sequence": 14,
+      "mode": "metro"
+    },
+    {
+      "id": "B153_BINH_AN_DI",
+      "name": "Bến tàu thủy Bình An (Chiều đi)",
+      "lat": 10.7924,
+      "lon": 106.7285
+    },
+    {
+      "id": "B153_AN_PHU_DI",
+      "name": "Trạm Cạnh Ga Metro An Phú (Chiều đi)",
+      "lat": 10.8016,
+      "lon": 106.7418
+    },
+    {
+      "id": "B153_GLOBAL_CITY_DI",
+      "name": "The Global City (Chiều đi)",
+      "lat": 10.798,
+      "lon": 106.7745
+    },
+    {
+      "id": "B153_GLOBAL_CITY_VE",
+      "name": "The Global City (Chiều về)",
+      "lat": 10.7981,
+      "lon": 106.7744
+    },
+    {
+      "id": "B153_AN_PHU_VE",
+      "name": "Trạm Cạnh Ga Metro An Phú (Chiều về)",
+      "lat": 10.8025,
+      "lon": 106.7419
+    },
+    {
+      "id": "B153_BINH_AN_VE",
+      "name": "Bến tàu thủy Bình An (Chiều về)",
+      "lat": 10.7925,
+      "lon": 106.7284
+    },
+    {
+      "id": "B154_DA_CAU_SG",
+      "name": "Bến xe Buýt Dạ Cầu Sài Gòn",
+      "lat": 10.7984,
+      "lon": 106.7296
+    },
+    {
+      "id": "B154_GA_THAO_DIEN",
+      "name": "Ga Thảo Điền (Buýt 154)",
+      "lat": 10.8005,
+      "lon": 106.7336
+    },
+    {
+      "id": "B154_GA_AN_PHU",
+      "name": "Ga An Phú (Buýt 154)",
+      "lat": 10.8017,
+      "lon": 106.7418
+    },
+    {
+      "id": "B154_MEGA_MARKET",
+      "name": "Siêu Thị MM Mega Market An Phú",
+      "lat": 10.8002,
+      "lon": 106.7432
+    },
+    {
+      "id": "B154_BINH_KHANH",
+      "name": "Chung cư Bình Khánh",
+      "lat": 10.7876,
+      "lon": 106.741
+    },
+    {
+      "id": "B155_GA_BEN_THANH",
+      "name": "Ga Bến Thành (Buýt 155)",
+      "lat": 10.7707,
+      "lon": 106.6976
+    },
+    {
+      "id": "B155_CAU_ONG_LANH",
+      "name": "Cầu Ông Lãnh",
+      "lat": 10.7631,
+      "lon": 106.6987
+    },
+    {
+      "id": "B155_DH_LUAT",
+      "name": "Trường Đại học Luật TP.HCM",
+      "lat": 10.7677,
+      "lon": 106.7057
+    },
+    {
+      "id": "B155_HAM_NGHI",
+      "name": "Trạm trung chuyển xe buýt Hàm Nghi",
+      "lat": 10.771,
+      "lon": 106.7001
+    },
+    {
+      "id": "B155_CHO_BEN_THANH",
+      "name": "Chợ Bến Thành",
+      "lat": 10.7725,
+      "lon": 106.6981
+    },
+    {
+      "id": "B156V_GA_BEN_THANH",
+      "name": "Ga Bến Thành (Buýt 156V)",
+      "lat": 10.7709,
+      "lon": 106.6975
+    },
+    {
+      "id": "B156V_TAO_DAN",
+      "name": "Công viên Tao Đàn",
+      "lat": 10.7725,
+      "lon": 106.6911
+    },
+    {
+      "id": "B156V_NTMK",
+      "name": "Trường THPT Nguyễn Thị Minh Khai",
+      "lat": 10.7786,
+      "lon": 106.6878
+    },
+    {
+      "id": "B156V_GA_HOA_HUNG",
+      "name": "Ga Sài Gòn (Ga Hòa Hưng)",
+      "lat": 10.7812,
+      "lon": 106.6772
+    },
+    {
+      "id": "B156V_DAN_CHU",
+      "name": "Công trường Dân Chủ (Vòng Xoay Dân Chủ)",
+      "lat": 10.7781,
+      "lon": 106.6811
+    },
+    {
+      "id": "B156V_BV_BINH_DAN",
+      "name": "Bệnh viện Bình Dân",
+      "lat": 10.7744,
+      "lon": 106.6814
+    }
+  ],
+  "edges": [
+    {
+      "from": "M1-01",
+      "to": "M1-02",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 751,
+      "minutes": 1.79,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-02",
+      "to": "M1-01",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 751,
+      "minutes": 1.79,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-02",
+      "to": "M1-03",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 934,
+      "minutes": 2.1,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-03",
+      "to": "M1-02",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 934,
+      "minutes": 2.1,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-03",
+      "to": "M1-04",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1813,
+      "minutes": 3.61,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-04",
+      "to": "M1-03",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1813,
+      "minutes": 3.61,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-04",
+      "to": "M1-05",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 892,
+      "minutes": 2.03,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-05",
+      "to": "M1-04",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 892,
+      "minutes": 2.03,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-05",
+      "to": "M1-06",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1153,
+      "minutes": 2.48,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-06",
+      "to": "M1-05",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1153,
+      "minutes": 2.48,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-06",
+      "to": "M1-07",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 963,
+      "minutes": 2.15,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-07",
+      "to": "M1-06",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 963,
+      "minutes": 2.15,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-07",
+      "to": "M1-08",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1583,
+      "minutes": 3.21,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-08",
+      "to": "M1-07",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1583,
+      "minutes": 3.21,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-08",
+      "to": "M1-09",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1471,
+      "minutes": 3.02,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-09",
+      "to": "M1-08",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1471,
+      "minutes": 3.02,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-09",
+      "to": "M1-10",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1392,
+      "minutes": 2.89,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-10",
+      "to": "M1-09",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1392,
+      "minutes": 2.89,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-10",
+      "to": "M1-11",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1749,
+      "minutes": 3.5,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-11",
+      "to": "M1-10",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1749,
+      "minutes": 3.5,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-11",
+      "to": "M1-12",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 2348,
+      "minutes": 4.53,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-12",
+      "to": "M1-11",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 2348,
+      "minutes": 4.53,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-12",
+      "to": "M1-13",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1575,
+      "minutes": 3.2,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-13",
+      "to": "M1-12",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1575,
+      "minutes": 3.2,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-13",
+      "to": "M1-14",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 2029,
+      "minutes": 3.98,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-14",
+      "to": "M1-13",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 2029,
+      "minutes": 3.98,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "B153_BINH_AN_DI",
+      "to": "B153_AN_PHU_DI",
+      "mode": "bus",
+      "route_id": "153_DI",
+      "bus_ref": "153",
+      "minutes": 7.0
+    },
+    {
+      "from": "B153_AN_PHU_DI",
+      "to": "B153_GLOBAL_CITY_DI",
+      "mode": "bus",
+      "route_id": "153_DI",
+      "bus_ref": "153",
+      "minutes": 11.0
+    },
+    {
+      "from": "B153_GLOBAL_CITY_VE",
+      "to": "B153_AN_PHU_VE",
+      "mode": "bus",
+      "route_id": "153_VE",
+      "bus_ref": "153",
+      "minutes": 11.0
+    },
+    {
+      "from": "B153_AN_PHU_VE",
+      "to": "B153_BINH_AN_VE",
+      "mode": "bus",
+      "route_id": "153_VE",
+      "bus_ref": "153",
+      "minutes": 7.0
+    },
+    {
+      "from": "B153_AN_PHU_DI",
+      "to": "M1-07",
+      "mode": "walk",
+      "minutes": 1.5
+    },
+    {
+      "from": "M1-07",
+      "to": "B153_AN_PHU_DI",
+      "mode": "walk",
+      "minutes": 1.5
+    },
+    {
+      "from": "B153_AN_PHU_VE",
+      "to": "M1-07",
+      "mode": "walk",
+      "minutes": 2.0
+    },
+    {
+      "from": "M1-07",
+      "to": "B153_AN_PHU_VE",
+      "mode": "walk",
+      "minutes": 2.0
+    },
+    {
+      "from": "B154_DA_CAU_SG",
+      "to": "B154_GA_THAO_DIEN",
+      "mode": "bus",
+      "route_id": "154_DI",
+      "bus_ref": "154",
+      "minutes": 2.0
+    },
+    {
+      "from": "B154_GA_THAO_DIEN",
+      "to": "B154_GA_AN_PHU",
+      "mode": "bus",
+      "route_id": "154_DI",
+      "bus_ref": "154",
+      "minutes": 3.0
+    },
+    {
+      "from": "B154_GA_AN_PHU",
+      "to": "B154_MEGA_MARKET",
+      "mode": "bus",
+      "route_id": "154_DI",
+      "bus_ref": "154",
+      "minutes": 1.5
+    },
+    {
+      "from": "B154_MEGA_MARKET",
+      "to": "B154_BINH_KHANH",
+      "mode": "bus",
+      "route_id": "154_DI",
+      "bus_ref": "154",
+      "minutes": 5.0
+    },
+    {
+      "from": "B154_BINH_KHANH",
+      "to": "B154_MEGA_MARKET",
+      "mode": "bus",
+      "route_id": "154_VE",
+      "bus_ref": "154",
+      "minutes": 5.0
+    },
+    {
+      "from": "B154_MEGA_MARKET",
+      "to": "B154_GA_AN_PHU",
+      "mode": "bus",
+      "route_id": "154_VE",
+      "bus_ref": "154",
+      "minutes": 1.5
+    },
+    {
+      "from": "B154_GA_AN_PHU",
+      "to": "B154_GA_THAO_DIEN",
+      "mode": "bus",
+      "route_id": "154_VE",
+      "bus_ref": "154",
+      "minutes": 3.0
+    },
+    {
+      "from": "B154_GA_THAO_DIEN",
+      "to": "B154_DA_CAU_SG",
+      "mode": "bus",
+      "route_id": "154_VE",
+      "bus_ref": "154",
+      "minutes": 2.0
+    },
+    {
+      "from": "B155_GA_BEN_THANH",
+      "to": "B155_CAU_ONG_LANH",
+      "mode": "bus",
+      "route_id": "155_VONG",
+      "bus_ref": "155",
+      "minutes": 3.5
+    },
+    {
+      "from": "B155_CAU_ONG_LANH",
+      "to": "B155_DH_LUAT",
+      "mode": "bus",
+      "route_id": "155_VONG",
+      "bus_ref": "155",
+      "minutes": 4.0
+    },
+    {
+      "from": "B155_DH_LUAT",
+      "to": "B155_HAM_NGHI",
+      "mode": "bus",
+      "route_id": "155_VONG",
+      "bus_ref": "155",
+      "minutes": 3.5
+    },
+    {
+      "from": "B155_HAM_NGHI",
+      "to": "B155_CHO_BEN_THANH",
+      "mode": "bus",
+      "route_id": "155_VONG",
+      "bus_ref": "155",
+      "minutes": 2.0
+    },
+    {
+      "from": "B155_CHO_BEN_THANH",
+      "to": "B155_GA_BEN_THANH",
+      "mode": "bus",
+      "route_id": "155_VONG",
+      "bus_ref": "155",
+      "minutes": 1.5
+    },
+    {
+      "from": "B156V_GA_BEN_THANH",
+      "to": "B156V_TAO_DAN",
+      "mode": "bus",
+      "route_id": "156V_VONG",
+      "bus_ref": "156V",
+      "minutes": 3.0
+    },
+    {
+      "from": "B156V_TAO_DAN",
+      "to": "B156V_NTMK",
+      "mode": "bus",
+      "route_id": "156V_VONG",
+      "bus_ref": "156V",
+      "minutes": 3.0
+    },
+    {
+      "from": "B156V_NTMK",
+      "to": "B156V_GA_HOA_HUNG",
+      "mode": "bus",
+      "route_id": "156V_VONG",
+      "bus_ref": "156V",
+      "minutes": 4.5
+    },
+    {
+      "from": "B156V_GA_HOA_HUNG",
+      "to": "B156V_DAN_CHU",
+      "mode": "bus",
+      "route_id": "156V_VONG",
+      "bus_ref": "156V",
+      "minutes": 2.5
+    },
+    {
+      "from": "B156V_DAN_CHU",
+      "to": "B156V_BV_BINH_DAN",
+      "mode": "bus",
+      "route_id": "156V_VONG",
+      "bus_ref": "156V",
+      "minutes": 2.0
+    },
+    {
+      "from": "B156V_BV_BINH_DAN",
+      "to": "B156V_GA_BEN_THANH",
+      "mode": "bus",
+      "route_id": "156V_VONG",
+      "bus_ref": "156V",
+      "minutes": 5.5
+    },
+    {
+      "from": "B154_DA_CAU_SG",
+      "to": "M1-05",
+      "mode": "walk",
+      "minutes": 9.5
+    },
+    {
+      "from": "M1-05",
+      "to": "B154_DA_CAU_SG",
+      "mode": "walk",
+      "minutes": 9.5
+    },
+    {
+      "from": "B154_GA_THAO_DIEN",
+      "to": "M1-06",
+      "mode": "walk",
+      "minutes": 1.0
+    },
+    {
+      "from": "M1-06",
+      "to": "B154_GA_THAO_DIEN",
+      "mode": "walk",
+      "minutes": 1.0
+    },
+    {
+      "from": "B154_GA_AN_PHU",
+      "to": "M1-07",
+      "mode": "walk",
+      "minutes": 1.5
+    },
+    {
+      "from": "M1-07",
+      "to": "B154_GA_AN_PHU",
+      "mode": "walk",
+      "minutes": 1.5
+    },
+    {
+      "from": "B155_GA_BEN_THANH",
+      "to": "M1-01",
+      "mode": "walk",
+      "minutes": 1.0
+    },
+    {
+      "from": "M1-01",
+      "to": "B155_GA_BEN_THANH",
+      "mode": "walk",
+      "minutes": 1.0
+    },
+    {
+      "from": "B155_HAM_NGHI",
+      "to": "M1-01",
+      "mode": "walk",
+      "minutes": 3.5
+    },
+    {
+      "from": "M1-01",
+      "to": "B155_HAM_NGHI",
+      "mode": "walk",
+      "minutes": 3.5
+    },
+    {
+      "from": "B155_CHO_BEN_THANH",
+      "to": "M1-01",
+      "mode": "walk",
+      "minutes": 2.5
+    },
+    {
+      "from": "M1-01",
+      "to": "B155_CHO_BEN_THANH",
+      "mode": "walk",
+      "minutes": 2.5
+    },
+    {
+      "from": "B156V_GA_BEN_THANH",
+      "to": "M1-01",
+      "mode": "walk",
+      "minutes": 1.0
+    },
+    {
+      "from": "M1-01",
+      "to": "B156V_GA_BEN_THANH",
+      "mode": "walk",
+      "minutes": 1.0
+    }
+  ]
+}

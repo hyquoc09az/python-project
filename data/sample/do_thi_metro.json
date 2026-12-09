@@ -1,0 +1,383 @@
+{
+  "schema_version": 1,
+  "source_url": "https://www.citylines.co/api/ho-chi-minh-city/raw_source/stations",
+  "scope": "metro_only",
+  "nodes": [
+    {
+      "id": "M1-01",
+      "name": "Bến Thành",
+      "lat": 10.7706,
+      "lon": 106.69738,
+      "sequence": 1,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-02",
+      "name": "Nhà hát Thành phố",
+      "lat": 10.77547,
+      "lon": 106.70215,
+      "sequence": 2,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-03",
+      "name": "Ba Son",
+      "lat": 10.7816,
+      "lon": 106.708,
+      "sequence": 3,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-04",
+      "name": "Công viên Văn Thánh",
+      "lat": 10.79613,
+      "lon": 106.71554,
+      "sequence": 4,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-05",
+      "name": "Tân Cảng",
+      "lat": 10.79862,
+      "lon": 106.7233,
+      "sequence": 5,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-06",
+      "name": "Thảo Điền",
+      "lat": 10.80053,
+      "lon": 106.73368,
+      "sequence": 6,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-07",
+      "name": "An Phú",
+      "lat": 10.80215,
+      "lon": 106.74234,
+      "sequence": 7,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-08",
+      "name": "Rạch Chiếc",
+      "lat": 10.80854,
+      "lon": 106.75529,
+      "sequence": 8,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-09",
+      "name": "Phước Long",
+      "lat": 10.82146,
+      "lon": 106.7582,
+      "sequence": 9,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-10",
+      "name": "Bình Thái",
+      "lat": 10.83266,
+      "lon": 106.76389,
+      "sequence": 10,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-11",
+      "name": "Thủ Đức",
+      "lat": 10.84641,
+      "lon": 106.77167,
+      "sequence": 11,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-12",
+      "name": "Khu Công nghệ cao",
+      "lat": 10.85905,
+      "lon": 106.78889,
+      "sequence": 12,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-13",
+      "name": "Đại học Quốc gia",
+      "lat": 10.86634,
+      "lon": 106.80126,
+      "sequence": 13,
+      "mode": "metro"
+    },
+    {
+      "id": "M1-14",
+      "name": "Bến xe Suối Tiên",
+      "lat": 10.87952,
+      "lon": 106.81411,
+      "sequence": 14,
+      "mode": "metro"
+    }
+  ],
+  "edges": [
+    {
+      "from": "M1-01",
+      "to": "M1-02",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 751,
+      "minutes": 1.79,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-02",
+      "to": "M1-01",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 751,
+      "minutes": 1.79,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-02",
+      "to": "M1-03",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 934,
+      "minutes": 2.1,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-03",
+      "to": "M1-02",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 934,
+      "minutes": 2.1,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-03",
+      "to": "M1-04",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1813,
+      "minutes": 3.61,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-04",
+      "to": "M1-03",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1813,
+      "minutes": 3.61,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-04",
+      "to": "M1-05",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 892,
+      "minutes": 2.03,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-05",
+      "to": "M1-04",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 892,
+      "minutes": 2.03,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-05",
+      "to": "M1-06",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1153,
+      "minutes": 2.48,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-06",
+      "to": "M1-05",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1153,
+      "minutes": 2.48,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-06",
+      "to": "M1-07",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 963,
+      "minutes": 2.15,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-07",
+      "to": "M1-06",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 963,
+      "minutes": 2.15,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-07",
+      "to": "M1-08",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1583,
+      "minutes": 3.21,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-08",
+      "to": "M1-07",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1583,
+      "minutes": 3.21,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-08",
+      "to": "M1-09",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1471,
+      "minutes": 3.02,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-09",
+      "to": "M1-08",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1471,
+      "minutes": 3.02,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-09",
+      "to": "M1-10",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1392,
+      "minutes": 2.89,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-10",
+      "to": "M1-09",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1392,
+      "minutes": 2.89,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-10",
+      "to": "M1-11",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1749,
+      "minutes": 3.5,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-11",
+      "to": "M1-10",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1749,
+      "minutes": 3.5,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-11",
+      "to": "M1-12",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 2348,
+      "minutes": 4.53,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-12",
+      "to": "M1-11",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 2348,
+      "minutes": 4.53,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-12",
+      "to": "M1-13",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1575,
+      "minutes": 3.2,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-13",
+      "to": "M1-12",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 1575,
+      "minutes": 3.2,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-13",
+      "to": "M1-14",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 2029,
+      "minutes": 3.98,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    },
+    {
+      "from": "M1-14",
+      "to": "M1-13",
+      "mode": "metro",
+      "route_id": "M1",
+      "distance_m_straight": 2029,
+      "minutes": 3.98,
+      "minutes_source": "estimated_35_kmh_plus_30s",
+      "fare_vnd": null
+    }
+  ],
+  "start": "M1-01",
+  "goal": "M1-14"
+}

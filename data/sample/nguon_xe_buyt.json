@@ -1,0 +1,47 @@
+{
+  "date": "2026-11-05",
+  "authority_route_lookup": "https://buyttphcm.com.vn/RouteFinding",
+  "directions": [
+    {
+      "route_ref": "153",
+      "direction": "0",
+      "stops_count": 34,
+      "source_url": "https://moovitapp.com/index/vi/ph%C6%B0%C6%A1ng_ti%E1%BB%87n_c%C3%B4ng_c%E1%BB%99ng-line-153-Th%C3%A0nh_ph%E1%BB%91_H%E1%BB%93_Ch%C3%AD_Minh-2880-3750854-209648997-0"
+    },
+    {
+      "route_ref": "153",
+      "direction": "1",
+      "stops_count": 32,
+      "source_url": "https://moovitapp.com/index/vi/ph%C6%B0%C6%A1ng_ti%E1%BB%87n_c%C3%B4ng_c%E1%BB%99ng-line-153-Th%C3%A0nh_ph%E1%BB%91_H%E1%BB%93_Ch%C3%AD_Minh-2880-3750854-209648997-1"
+    },
+    {
+      "route_ref": "154",
+      "direction": "0",
+      "stops_count": 37,
+      "source_url": "https://moovitapp.com/index/vi/ph%C6%B0%C6%A1ng_ti%E1%BB%87n_c%C3%B4ng_c%E1%BB%99ng-line-154-Th%C3%A0nh_ph%E1%BB%91_H%E1%BB%93_Ch%C3%AD_Minh-2880-3750854-241202565-0"
+    },
+    {
+      "route_ref": "154",
+      "direction": "1",
+      "stops_count": 34,
+      "source_url": "https://moovitapp.com/index/vi/ph%C6%B0%C6%A1ng_ti%E1%BB%87n_c%C3%B4ng_c%E1%BB%99ng-line-154-Th%C3%A0nh_ph%E1%BB%91_H%E1%BB%93_Ch%C3%AD_Minh-2880-3750854-241202565-1"
+    },
+    {
+      "route_ref": "155",
+      "direction": "0",
+      "stops_count": 18,
+      "source_url": "https://moovitapp.com/index/en/public_transit-line-155-Th%C3%A0nh_ph%E1%BB%91_H%E1%BB%93_Ch%C3%AD_Minh-2880-3750854-241615886-0"
+    },
+    {
+      "route_ref": "156V",
+      "direction": "0",
+      "stops_count": 23,
+      "source_url": "https://moovitapp.com/index/vi/ph%C6%B0%C6%A1ng_ti%E1%BB%87n_c%C3%B4ng_c%E1%BB%99ng-line-156v-Th%C3%A0nh_ph%E1%BB%91_H%E1%BB%93_Ch%C3%AD_Minh-2880-3750854-264576335-0"
+    }
+  ],
+  "historic_geometry": {
+    "source_url": "https://enlighteneddata.github.io/EDprofile/TransformVietnam.html",
+    "download_url": "https://raw.githubusercontent.com/EnlightenedData/EDprofile/master/data/HCMC_PTnetwork.gdb.zip",
+    "license_status": "Chưa xác minh quyền phân phối"
+  }
+}
