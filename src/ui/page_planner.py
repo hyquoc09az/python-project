@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from datetime import datetime, time
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 import streamlit as st
-from sqlalchemy import Engine
+from sqlalchemy import Engine, and_, func, select
 from streamlit_folium import st_folium
 
 from src.data_catalog import SAMPLE_DIR
-from src.db import DEFAULT_TZ, now_vn
+from src.db import DEFAULT_TZ, now_vn, trips
 from src.delay import DelayModel
 from src.services.departure_advisor import advise_departure_from_db, classify_day_type
 from src.services.route_planner import (
@@ -42,6 +42,40 @@ def _parse_hhmm(hhmm: str | None) -> time:
         except Exception:
             pass
     return time(7, 30)
+
+
+def _default_target_date(engine: Engine, user_id: int) -> tuple[date, bool]:
+    """Nếu hôm nay là cuối tuần và user chỉ có lịch sử ngày thường, gợi ý Thứ Hai kế tiếp."""
+    today = now_vn().date()
+    if today.weekday() < 5:
+        return today, False
+    with engine.connect() as conn:
+        weekend_cnt = conn.execute(
+            select(func.count())
+            .select_from(trips)
+            .where(
+                and_(
+                    trips.c.user_id == user_id,
+                    trips.c.status == "completed",
+                    trips.c.day_type == "weekend",
+                )
+            )
+        ).scalar_one()
+        weekday_cnt = conn.execute(
+            select(func.count())
+            .select_from(trips)
+            .where(
+                and_(
+                    trips.c.user_id == user_id,
+                    trips.c.status == "completed",
+                    trips.c.day_type == "weekday",
+                )
+            )
+        ).scalar_one()
+    if weekend_cnt == 0 and weekday_cnt > 0:
+        next_monday = today + timedelta(days=7 - today.weekday())
+        return next_monday, True
+    return today, False
 
 
 def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
@@ -110,11 +144,16 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
         key=f"planner_dest_{fav_scope}",
     )
 
+    default_date, shifted_to_weekday = _default_target_date(engine, int(current_user["id"]))
     col_d, col_t = st.columns(2)
     with col_d:
-        target_date = st.date_input("Ngày đi", value=now_vn().date())
+        target_date = st.date_input("Ngày đi", value=default_date)
     with col_t:
         target_time = st.time_input("Giờ cần có mặt", value=default_arrival)
+    if shifted_to_weekday and target_date == default_date:
+        st.caption(
+            f"📅 Hôm nay là cuối tuần và bạn chưa có mẫu cuối tuần — đang chọn sẵn ngày thường kế tiếp ({default_date.strftime('%d/%m/%Y')})."
+        )
 
     travel_mode_choice = st.radio(
         "Chế độ gợi ý giờ xuất phát",
@@ -133,6 +172,10 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
         )
         include_demo_samples = st.checkbox(
             "Tính gợi ý gồm cả dữ liệu mẫu minh họa (nếu chưa đủ nhật ký thực tế)",
+            value=True,
+        )
+        relax_time_window = st.checkbox(
+            "Mở rộng sang mọi khung giờ nếu khung giờ chọn chưa có mẫu",
             value=True,
         )
         use_bayes_delay = st.checkbox(
@@ -198,7 +241,7 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
             "So sánh phương án tối ưu",
             options=list(range(len(options))),
             index=default_opt_idx,
-            key=f"planner_opt_{fav_scope}_{origin_code}_{dest_code}",
+            key=f"planner_opt_{fav_scope}_{origin_code}_{dest_code}_{payment_method}",
             format_func=lambda i: (
                 f"{options[i]['merged_label']} — "
                 f"{options[i]['minutes']:.1f} phút | "
@@ -220,6 +263,7 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
         origin_stop_code=origin_code,
         dest_stop_code=dest_code,
         include_demo_samples=include_demo_samples,
+        relax_time_window_if_empty=relax_time_window,
     )
 
     # 4. THẺ GIỜ XUẤT PHÁT & NÚT HÀNH ĐỘNG CHÍNH (đặt TRƯỚC bản đồ trên điện thoại)
@@ -350,4 +394,10 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
         "Nét đứt nối trạm để minh họa khi chưa khớp đường chạy hoặc lối đi bộ."
     )
     fmap = build_route_map(selected_opt, stop_map=result["stop_map"])
-    st_folium(fmap, width=None, height=360, returned_objects=[])
+    st_folium(
+        fmap,
+        width=None,
+        height=360,
+        returned_objects=[],
+        key=f"planner_map_{fav_scope}_{origin_code}_{dest_code}_{payment_method}_{selected_opt['route_signature']}",
+    )

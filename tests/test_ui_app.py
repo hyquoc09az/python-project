@@ -6,15 +6,18 @@ import gc
 import os
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
+from unittest.mock import patch
 
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from scripts.setup_demo import seed_demo_data
-from src.db import get_engine
+from src.db import DEFAULT_TZ, get_engine
 from src.services.auth import authenticate_user
 from src.services.trip_manager import list_trips
+from src.ui.page_planner import _default_target_date
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
@@ -145,6 +148,34 @@ class AppUITests(unittest.TestCase):
         labels = [s.label for s in at.selectbox]
         self.assertIn("Chiều hoặc biến thể", labels)
         self.assertIn("Chọn tuyến", labels)
+
+    def test_ui_weekend_default_date_and_my_trips_zero_wait_flow(self) -> None:
+        huy = authenticate_user(self.engine, "huy", "huy123")
+        assert huy is not None
+        sat = datetime(2026, 12, 12, 9, 0, tzinfo=DEFAULT_TZ)
+        with patch("src.ui.page_planner.now_vn", return_value=sat):
+            picked_date, shifted = _default_target_date(self.engine, huy["id"])
+        self.assertTrue(shifted)
+        self.assertEqual(picked_date.weekday(), 0)
+
+        # Kiểm tra luồng UI Chuyến của tôi: tạo dự kiến -> bắt đầu -> hoàn tất với chờ 0 phút
+        at = self._login("hoang", "hoang123")
+        at.radio[0].set_value("my_trips").run()
+        self.assertEqual(len(at.exception), 0, at.exception)
+
+        start_btn = [b for b in at.button if b.label == "▶️ Bắt đầu chuyến ngay"][0]
+        start_btn.click().run()
+        self.assertEqual(len(at.exception), 0, at.exception)
+
+        wait_chk = [c for c in at.checkbox if c.label == "Ghi phút chờ xe"][0]
+        wait_chk.set_value(True).run()
+        done_btn = [b for b in at.button if b.label == "✅ Đã đến nơi"][0]
+        done_btn.click().run()
+        self.assertEqual(len(at.exception), 0, at.exception)
+        hoang = authenticate_user(self.engine, "hoang", "hoang123")
+        assert hoang is not None
+        completed = list_trips(self.engine, hoang["id"], status="completed", limit=1)[0]
+        self.assertEqual(completed["wait_minutes"], 0.0)
 
 
 if __name__ == "__main__":

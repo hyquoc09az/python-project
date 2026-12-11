@@ -505,6 +505,61 @@ class AllModulesTests(unittest.TestCase):
         self.assertTrue(adv_relaxed["time_window_relaxed"])
         self.assertIn("mọi khung giờ", adv_relaxed["basis_label"])
 
+        # 6. advise_departure_from_db truyền được relax_time_window_if_empty và khớp mã tuyến rút gọn "153"
+        create_manual_trip(
+            self.engine,
+            huy["id"],
+            route_label="Nhà → Trường (mã tuyến rút gọn)",
+            origin_name=plan["start_name"],
+            dest_name=plan["goal_name"],
+            origin_stop_code="B153_BINH_AN_DI",
+            dest_stop_code="M1-01",
+            primary_route_code="153",
+            status="completed",
+            day_type="weekday",
+            started_at=datetime(2026, 11, 26, 6, 55, tzinfo=DEFAULT_TZ),
+            ended_at=datetime(2026, 11, 26, 7, 29, tzinfo=DEFAULT_TZ),
+            actual_minutes=34.0,
+            wait_minutes=0.0,
+            actual_fare_vnd=11000,
+        )
+        adv_db_relaxed = advise_departure_from_db(
+            self.engine,
+            huy["id"],
+            noon,
+            opt["minutes"],
+            route_signature=opt["route_signature"],
+            origin_stop_code="B153_BINH_AN_DI",
+            dest_stop_code="M1-01",
+            relax_time_window_if_empty=True,
+        )
+        self.assertEqual(adv_db_relaxed["sample_count"], 13)
+        self.assertTrue(adv_db_relaxed["time_window_relaxed"])
+
+        # 7. Chặn bắt đầu 2 chuyến in_progress cùng lúc và giữ được wait_minutes = 0.0
+        second_planned_trip = create_manual_trip(
+            self.engine,
+            huy["id"],
+            route_label="Chuyến dự kiến thứ 2",
+            origin_name="Bình An",
+            dest_name="Bến Thành",
+            primary_route_code="153_DI",
+            status="planned",
+            target_arrival_at=target,
+        )
+        with self.assertRaises(ValueError):
+            start_trip(self.engine, huy["id"], second_planned_trip["id"])
+
+        done_zero_wait, changed = complete_trip(
+            self.engine,
+            huy["id"],
+            manual_plan["id"],
+            ended_at=datetime(2026, 11, 25, 7, 20, tzinfo=DEFAULT_TZ),
+            wait_minutes=0.0,
+        )
+        self.assertTrue(changed)
+        self.assertEqual(done_zero_wait["wait_minutes"], 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

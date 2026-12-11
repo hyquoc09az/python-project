@@ -483,6 +483,23 @@ def start_trip(
         if row["status"] == "completed":
             raise ValueError("Chuyến đi này đã hoàn tất, không thể bắt đầu lại.")
 
+        other_active = conn.execute(
+            select(trips.c.id, trips.c.route_label)
+            .where(
+                and_(
+                    trips.c.user_id == user_id,
+                    trips.c.status == "in_progress",
+                    trips.c.id != trip_id,
+                )
+            )
+            .order_by(desc(trips.c.started_at), desc(trips.c.id))
+        ).mappings().first()
+        if other_active is not None:
+            raise ValueError(
+                f"Bạn đang có chuyến #{other_active['id']} ({other_active['route_label']}) đang đi. "
+                "Hãy bấm 'Đã đến nơi' cho chuyến đó trước khi bắt đầu chuyến mới."
+            )
+
         conn.execute(
             update(trips)
             .where(trips.c.id == trip_id)

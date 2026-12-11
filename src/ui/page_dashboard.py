@@ -10,7 +10,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from sqlalchemy import Engine
 
-from src.db import DEFAULT_TZ, now_vn
+from src.db import DEFAULT_TZ, first_valid_vn_dt, now_vn
 from src.services.dashboard_stats import (
     compute_dashboard_metrics,
     list_user_route_codes,
@@ -176,6 +176,7 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
     completed_df = df_filtered[df_filtered["status"] == "completed"]
     if not completed_df.empty:
         explain_labels = completed_df["route_label"].value_counts().index.tolist()
+        picked_explain_label = explain_labels[0]
         if len(explain_labels) > 1:
             picked_explain_label = st.selectbox(
                 "Hành trình kiểm chứng",
@@ -186,9 +187,31 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
         else:
             explain_df = completed_df
 
+        # Chọn route_signature phổ biến nhất trong nhóm hành trình và giờ kiểm chứng mặc định từ dữ liệu thực tế
+        sig_series = explain_df["route_signature"].dropna()
+        dominant_sig = sig_series.value_counts().index[0] if not sig_series.empty else None
+        sig_subset = explain_df[explain_df["route_signature"] == dominant_sig] if dominant_sig else explain_df
+        sample_row = sig_subset.iloc[0]
+
+        ref_dts = [
+            ts
+            for _, row in sig_subset.iterrows()
+            if (ts := first_valid_vn_dt(row, "target_arrival_at", "ended_at", "started_at", "created_at")) is not None
+        ]
+        if ref_dts:
+            mins_of_day = sorted(dt.hour * 60 + dt.minute for dt in ref_dts)
+            med_tod = mins_of_day[len(mins_of_day) // 2]
+            default_check_time = time(med_tod // 60, med_tod % 60)
+        else:
+            default_check_time = time(7, 30)
+
         c_ex1, c_ex2 = st.columns(2)
         with c_ex1:
-            check_time = st.time_input("Giờ cần có mặt kiểm chứng", value=time(7, 30), key="dash_check_time")
+            check_time = st.time_input(
+                "Giờ cần có mặt kiểm chứng",
+                value=default_check_time,
+                key=f"dash_check_time_{picked_explain_label}",
+            )
         with c_ex2:
             check_mode = st.radio(
                 "Chế độ",
@@ -198,21 +221,27 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 key="dash_check_mode",
             )
         target_dt = datetime.combine(now_vn().date(), check_time, tzinfo=DEFAULT_TZ)
-        # Dùng thứ 2 (weekday) nếu hôm nay rơi vào cuối tuần nhưng dữ liệu lọc chủ yếu ngày thường
-        if target_dt.weekday() >= 5 and (explain_df["day_type"] == "weekday").any():
+        # Dùng thứ 6 gần nhất (weekday) nếu hôm nay rơi vào cuối tuần nhưng dữ liệu lọc chủ yếu ngày thường
+        if target_dt.weekday() >= 5 and (explain_df["day_type"] == "weekday").any() and not (explain_df["day_type"] == "weekend").any():
             days_back = target_dt.weekday() - 4
             target_dt = target_dt - timedelta(days=days_back)
 
-        est_fallback = float(explain_df["planned_minutes"].dropna().median()) if explain_df["planned_minutes"].notna().any() else 33.5
-        sample_row = explain_df.iloc[0]
+        if sig_subset["planned_minutes"].notna().any():
+            est_fallback = float(sig_subset["planned_minutes"].dropna().median())
+        elif sig_subset["actual_minutes"].notna().any():
+            est_fallback = float(sig_subset["actual_minutes"].dropna().median())
+        else:
+            est_fallback = 30.0
+
         advice = compute_departure_advice_from_df(
             df_completed=explain_df,
             target_arrival=target_dt,
             graph_estimated_minutes=est_fallback,
             travel_mode=check_mode,
-            route_signature=sample_row.get("route_signature"),
+            route_signature=dominant_sig,
             origin_stop_code=sample_row.get("origin_stop_code"),
             dest_stop_code=sample_row.get("dest_stop_code"),
+            relax_time_window_if_empty=True,
         )
         st.plotly_chart(
             build_departure_explanation_figure(advice),

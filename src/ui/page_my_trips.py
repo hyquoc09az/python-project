@@ -124,24 +124,51 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
             unsafe_allow_html=True,
         )
 
-        with st.form(f"complete_active_form_{active_trip['id']}"):
+        with st.container(border=True):
             c1, c2 = st.columns(2)
             with c1:
                 has_planned_fare = active_trip["planned_fare_vnd"] is not None
-                has_fare = st.checkbox("Ghi tiền thực trả", value=has_planned_fare)
+                has_fare = st.checkbox(
+                    "Ghi tiền thực trả",
+                    value=has_planned_fare,
+                    key=f"active_has_fare_{active_trip['id']}",
+                )
                 fare_input = st.number_input(
                     "Tiền thực trả (VNĐ, 0 = vé 0 đồng)",
                     min_value=0,
                     step=1000,
                     value=int(active_trip["planned_fare_vnd"] or 0),
+                    disabled=not has_fare,
+                    key=f"active_fare_{active_trip['id']}",
                 )
             with c2:
-                wait_input = st.number_input("Phút chờ xe (tuỳ chọn)", min_value=0.0, step=1.0, value=0.0)
-            note_input = st.text_input("Ghi chú chuyến đi", value=active_trip.get("notes") or "")
-            done_clicked = st.form_submit_button("✅ Đã đến nơi", type="primary", width="stretch")
+                has_wait = st.checkbox(
+                    "Ghi phút chờ xe",
+                    value=False,
+                    key=f"active_has_wait_{active_trip['id']}",
+                )
+                wait_input = st.number_input(
+                    "Phút chờ xe (0 = lên xe ngay)",
+                    min_value=0.0,
+                    step=1.0,
+                    value=0.0,
+                    disabled=not has_wait,
+                    key=f"active_wait_{active_trip['id']}",
+                )
+            note_input = st.text_input(
+                "Ghi chú chuyến đi",
+                value=active_trip.get("notes") or "",
+                key=f"active_note_{active_trip['id']}",
+            )
+            done_clicked = st.button(
+                "✅ Đã đến nơi",
+                key=f"active_done_btn_{active_trip['id']}",
+                type="primary",
+                width="stretch",
+            )
             if done_clicked:
                 fare_val = int(fare_input) if has_fare else None
-                wait_val = float(wait_input) if wait_input > 0 else None
+                wait_val = float(wait_input) if has_wait else None
                 updated, changed = complete_trip(
                     engine,
                     user_id,
@@ -175,11 +202,14 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
             unsafe_allow_html=True,
         )
         if st.button("▶️ Bắt đầu chuyến ngay", type="primary", width="stretch"):
-            started, changed = start_trip(engine, user_id, next_trip["id"])
-            if changed:
-                _set_flash("success", f"Đã ghi nhận bắt đầu chuyến #{started['id']} lúc {_fmt_dt(started['started_at'])}!")
-            else:
-                _set_flash("info", "Chuyến này đã đang đi — mốc bắt đầu được giữ nguyên.")
+            try:
+                started, changed = start_trip(engine, user_id, next_trip["id"])
+                if changed:
+                    _set_flash("success", f"Đã ghi nhận bắt đầu chuyến #{started['id']} lúc {_fmt_dt(started['started_at'])}!")
+                else:
+                    _set_flash("info", "Chuyến này đã đang đi — mốc bắt đầu được giữ nguyên.")
+            except ValueError as exc:
+                _set_flash("warning", str(exc))
             st.rerun()
 
     # 2. CÁC TAB: LỊCH SỬ & LỌC | THÊM THỦ CÔNG | HÀNH TRÌNH ĐÃ LƯU
@@ -263,11 +293,14 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 if t["status"] == "planned":
                     with act1:
                         if st.button("▶️ Bắt đầu chuyến", key=f"start_{t['id']}", width="stretch"):
-                            started, changed = start_trip(engine, user_id, t["id"])
-                            if changed:
-                                _set_flash("success", f"Đã bắt đầu chuyến #{started['id']}!")
-                            else:
-                                _set_flash("info", "Chuyến này đã đang đi — mốc bắt đầu được giữ nguyên.")
+                            try:
+                                started, changed = start_trip(engine, user_id, t["id"])
+                                if changed:
+                                    _set_flash("success", f"Đã bắt đầu chuyến #{started['id']}!")
+                                else:
+                                    _set_flash("info", "Chuyến này đã đang đi — mốc bắt đầu được giữ nguyên.")
+                            except ValueError as exc:
+                                _set_flash("warning", str(exc))
                             st.rerun()
                 elif t["status"] == "in_progress":
                     with act1:
@@ -302,6 +335,14 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                             key=f"fare_{t['id']}",
                         )
                     with e2:
+                        wait_mode = st.radio(
+                            "Trạng thái phút chờ xe",
+                            options=["recorded", "unset"],
+                            index=0 if t["wait_minutes"] is not None else 1,
+                            format_func=lambda x: "Đã ghi (gồm 0p)" if x == "recorded" else "Chưa ghi",
+                            horizontal=True,
+                            key=f"wmode_{t['id']}",
+                        )
                         new_wait = st.number_input(
                             "Phút chờ xe",
                             min_value=0.0,
@@ -314,6 +355,7 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                             min_value=0.0,
                             step=1.0,
                             value=float(t["actual_minutes"] or 0.0),
+                            disabled=(t["status"] != "completed"),
                             key=f"amin_{t['id']}",
                         )
                     new_note = st.text_input("Ghi chú", value=t.get("notes") or "", key=f"note_{t['id']}")
@@ -329,7 +371,7 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                             user_id,
                             t["id"],
                             actual_fare_vnd=int(new_fare) if fare_mode == "recorded" else None,
-                            wait_minutes=float(new_wait) if new_wait > 0 else None,
+                            wait_minutes=float(new_wait) if wait_mode == "recorded" else None,
                             actual_minutes=float(new_actual) if t["status"] == "completed" else t["actual_minutes"],
                             notes=new_note,
                         )
@@ -390,9 +432,16 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
             with c4:
                 if manual_status == "completed":
                     actual_min = st.number_input("Thời lượng thực tế (phút)", min_value=1.0, value=34.0, step=1.0)
-                    wait_min = st.number_input("Số phút chờ xe (tuỳ chọn)", min_value=0.0, value=5.0, step=1.0)
+                    manual_wait_mode = st.radio(
+                        "Trạng thái phút chờ",
+                        ["recorded", "unset"],
+                        format_func=lambda x: "Ghi phút chờ (0 = lên ngay)" if x == "recorded" else "Chưa ghi chờ",
+                        horizontal=True,
+                    )
+                    wait_min = st.number_input("Số phút chờ xe", min_value=0.0, value=5.0, step=1.0)
                 else:
                     actual_min = 0.0
+                    manual_wait_mode = "unset"
                     wait_min = 0.0
                     st.info("Chuyến dự kiến sẽ hiện nút **Bắt đầu chuyến ngay** ở đầu trang.")
 
@@ -456,7 +505,7 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                         started_at=s_dt,
                         ended_at=s_dt + timedelta(minutes=float(actual_min)),
                         actual_minutes=float(actual_min),
-                        wait_minutes=float(wait_min) if wait_min > 0 else None,
+                        wait_minutes=float(wait_min) if manual_wait_mode == "recorded" else None,
                         actual_fare_vnd=fare_entered,
                     )
                     _set_flash(

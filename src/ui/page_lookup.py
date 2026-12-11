@@ -59,7 +59,7 @@ def _render_osm_lookup() -> None:
     if overview:
         return
     if mode == "bus":
-        st.caption(f"Quan hệ OSM {route['id']} · Dữ liệu tra cứu, đối chiếu lại lịch và điểm đón trước khi đi.")
+        st.caption(f"Quan hệ OSM {route.get('id', '—')} · Dữ liệu tra cứu, đối chiếu lại lịch và điểm đón trước khi đi.")
     if route.get("s"):
         st.dataframe(
             pd.DataFrame(

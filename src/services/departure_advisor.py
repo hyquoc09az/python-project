@@ -88,6 +88,12 @@ def compute_departure_advice_from_df(
                 sig_prefix, sig_chain = route_signature.split("|", 1)
                 chain_tokens = set(sig_chain.split("-"))
 
+                def _route_token_matches(token: str, tokens: set[str]) -> bool:
+                    if token in tokens:
+                        return True
+                    base = token.split("_", 1)[0]
+                    return any(t == base or t.split("_", 1)[0] == base for t in tokens)
+
                 def _is_compatible_manual(row: pd.Series) -> bool:
                     if row.get("origin_stop_code") != origin_stop_code or row.get("dest_stop_code") != dest_stop_code:
                         return False
@@ -97,7 +103,7 @@ def compute_departure_advice_from_df(
                     r_prefix, r_chain = rsig.split("|", 1)
                     if r_prefix != sig_prefix or "-" in r_chain:
                         return False
-                    return r_chain == "MANUAL" or r_chain in chain_tokens
+                    return r_chain == "MANUAL" or _route_token_matches(r_chain, chain_tokens)
 
                 manual_mask = df.apply(_is_compatible_manual, axis=1)
                 sig_mask = sig_mask | manual_mask
@@ -244,6 +250,8 @@ def advise_departure_from_db(
     include_demo_samples: bool = True,
     min_samples_normal: int = MIN_SAMPLES_NORMAL,
     min_samples_exam: int = MIN_SAMPLES_EXAM,
+    strict_time_window: bool = True,
+    relax_time_window_if_empty: bool = False,
 ) -> dict[str, Any]:
     """Đọc nhật ký chuyến hoàn tất từ PostgreSQL/SQLAlchemy và tính gợi ý giờ xuất phát."""
     conditions = [trips.c.user_id == user_id, trips.c.status == "completed"]
@@ -264,6 +272,8 @@ def advise_departure_from_db(
         dest_stop_code=dest_stop_code,
         min_samples_normal=min_samples_normal,
         min_samples_exam=min_samples_exam,
+        strict_time_window=strict_time_window,
+        relax_time_window_if_empty=relax_time_window_if_empty,
     )
     advice["includes_demo_samples"] = include_demo_samples
     advice["demo_sample_count"] = sum(
