@@ -1,0 +1,169 @@
+unit_id,unit_name,unique_osm_stop_coordinates,nonempty_route_codes
+26882,Phường An Hội Tây,25,6
+26878,Phường An Hội Đông,23,4
+27094,Phường An Khánh,79,20
+27460,Phường An Lạc,82,25
+26876,Phường An Nhơn,13,10
+25975,Phường An Phú,32,3
+26767,Phường An Phú Đông,40,9
+27316,Phường An Đông,40,14
+26560,Phường Bà Rịa,26,3
+27154,Phường Bàn Cờ,20,15
+25915,Phường Bình Cơ,1,1
+25760,Phường Bình Dương,89,13
+25987,Phường Bình Hòa,19,5
+27439,Phường Bình Hưng Hòa,32,7
+26905,Phường Bình Lợi Trung,34,8
+27364,Phường Bình Phú,33,17
+26911,Phường Bình Quới,21,2
+26929,Phường Bình Thạnh,47,23
+27232,Phường Bình Thới,17,9
+27373,Phường Bình Tiên,16,2
+27097,Phường Bình Trưng,75,20
+27448,Phường Bình Trị Đông,70,9
+27442,Phường Bình Tân,48,12
+27367,Phường Bình Tây,21,32
+27424,Phường Bình Đông,54,19
+26983,Phường Bảy Hiền,22,18
+25813,Phường Bến Cát,17,2
+26743,Phường Bến Thành,66,42
+25771,Phường Chánh Hiệp,17,5
+27418,Phường Chánh Hưng,46,6
+25837,Phường Chánh Phú Hòa,0,0
+27343,Phường Chợ Lớn,40,26
+27301,Phường Chợ Quán,31,12
+27112,Phường Cát Lái,51,6
+27058,Phường Cầu Kiệu,11,10
+26758,Phường Cầu Ông Lãnh,33,21
+27169,Phường Diên Hồng,27,14
+25942,Phường Dĩ An,40,9
+26944,Phường Gia Định,35,26
+26884,Phường Gò Vấp,48,10
+26809,Phường Hiệp Bình,57,15
+27211,Phường Hòa Bình,15,9
+27163,Phường Hòa Hưng,24,11
+25849,Phường Hòa Lợi,14,2
+26890,Phường Hạnh Thông,52,12
+27265,Phường Khánh Hội,18,9
+26800,Phường Linh Xuân,117,34
+26833,Phường Long Bình,64,23
+26566,Phường Long Hương,0,0
+25840,Phường Long Nguyên,0,0
+26857,Phường Long Phước,53,3
+26860,Phường Long Trường,42,4
+25966,Phường Lái Thiêu,38,3
+27238,Phường Minh Phụng,28,23
+27142,Phường Nhiêu Lộc,24,7
+25768,Phường Phú An,22,3
+27349,Phường Phú Lâm,33,19
+25750,Phường Phú Lợi,68,15
+26704,Phường Phú Mỹ,11,2
+27073,Phường Phú Nhuận,24,11
+27484,Phường Phú Thuận,13,3
+27028,Phường Phú Thạnh,29,6
+27226,Phường Phú Thọ,28,12
+27022,Phường Phú Thọ Hòa,45,4
+27427,Phường Phú Định,47,9
+26848,Phường Phước Long,88,17
+26542,Phường Phước Thắng,36,3
+26536,Phường Rạch Dừa,20,3
+26740,Phường Sài Gòn,73,35
+26803,Phường Tam Bình,64,8
+26572,Phường Tam Long,6,1
+26526,Phường Tam Thắng,23,3
+25978,Phường Thuận An,17,3
+25969,Phường Thuận Giao,20,5
+26898,Phường Thông Tây Hội,31,7
+26956,Phường Thạnh Mỹ Tây,48,32
+26773,Phường Thới An,49,13
+25846,Phường Thới Hòa,31,3
+25747,Phường Thủ Dầu Một,74,21
+26824,Phường Thủ Đức,89,22
+26785,Phường Trung Mỹ Tây,44,22
+27004,Phường Tân Bình,40,15
+25920,Phường Tân Hiệp,16,1
+26995,Phường Tân Hòa,16,13
+27475,Phường Tân Hưng,93,10
+26710,Phường Tân Hải,4,2
+25891,Phường Tân Khánh,0,0
+27487,Phường Tân Mỹ,62,10
+27031,Phường Tân Phú,38,8
+26713,Phường Tân Phước,8,2
+27007,Phường Tân Sơn,9,13
+26977,Phường Tân Sơn Hòa,26,17
+27019,Phường Tân Sơn Nhì,42,9
+26968,Phường Tân Sơn Nhất,24,20
+27478,Phường Tân Thuận,31,7
+26725,Phường Tân Thành,0,0
+26782,Phường Tân Thới Hiệp,49,11
+27457,Phường Tân Tạo,47,10
+25888,Phường Tân Uyên,13,1
+25945,Phường Tân Đông Hiệp,2,1
+26737,Phường Tân Định,16,11
+25843,Phường Tây Nam,34,1
+27013,Phường Tây Thạnh,37,16
+26842,Phường Tăng Nhơn Phú,126,30
+27286,Phường Vĩnh Hội,21,6
+25912,Phường Vĩnh Tân,1,1
+26506,Phường Vũng Tàu,35,6
+27190,Phường Vườn Lài,40,13
+27139,Phường Xuân Hòa,65,24
+27259,Phường Xóm Chiếu,22,7
+25951,Phường Đông Hòa,53,25
+26791,Phường Đông Hưng Thuận,50,17
+27043,Phường Đức Nhuận,23,10
+25867,Xã An Long,0,0
+27508,Xã An Nhơn Tây,89,4
+27673,Xã An Thới Đông,65,4
+27592,Xã Bà Điểm,92,22
+25822,Xã Bàu Bàng,1,1
+26638,Xã Bàu Lâm,0,0
+27637,Xã Bình Chánh,44,9
+26656,Xã Bình Châu,12,1
+26590,Xã Bình Giã,0,0
+27619,Xã Bình Hưng,77,9
+27667,Xã Bình Khánh,58,4
+27610,Xã Bình Lợi,81,7
+27544,Xã Bình Mỹ,55,4
+25906,Xã Bắc Tân Uyên,1,1
+26728,Xã Châu Pha,0,0
+26596,Xã Châu Đức,0,0
+27664,Xã Cần Giờ,79,3
+27553,Xã Củ Chi,45,5
+25777,Xã Dầu Tiếng,5,3
+27658,Xã Hiệp Phước,46,3
+26647,Xã Hòa Hiệp,1,1
+26641,Xã Hòa Hội,0,0
+27559,Xã Hóc Môn,59,8
+27628,Xã Hưng Long,50,4
+26620,Xã Hồ Tràm,20,2
+26608,Xã Kim Long,0,0
+25792,Xã Long Hòa,0,0
+26662,Xã Long Hải,0,0
+26545,Xã Long Sơn,0,0
+26659,Xã Long Điền,14,1
+25780,Xã Minh Thạnh,0,0
+26617,Xã Nghĩa Thành,0,0
+26575,Xã Ngãi Giao,0,0
+27511,Xã Nhuận Đức,74,4
+27655,Xã Nhà Bè,98,5
+25858,Xã Phú Giáo,0,0
+27541,Xã Phú Hòa Đông,69,3
+25882,Xã Phước Hòa,0,0
+26686,Xã Phước Hải,0,0
+25864,Xã Phước Thành,0,0
+25807,Xã Thanh An,16,1
+27526,Xã Thái Mỹ,75,6
+25909,Xã Thường Tân,0,0
+27676,Xã Thạnh An,0,0
+25819,Xã Trừ Văn Thố,0,0
+27496,Xã Tân An Hội,53,10
+27595,Xã Tân Nhựt,136,12
+27604,Xã Tân Vĩnh Lộc,52,8
+27601,Xã Vĩnh Lộc,27,5
+26632,Xã Xuyên Mộc,30,1
+26584,Xã Xuân Sơn,0,0
+27577,Xã Xuân Thới Sơn,59,10
+27568,Xã Đông Thạnh,73,5
+26680,Xã Đất Đỏ,40,2
+26732,Đặc khu Côn Đảo,34,1

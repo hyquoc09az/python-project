@@ -1,0 +1,6 @@
+effective_from,day_pattern,first_departure,last_departure,trains_both_directions
+2026-12-02,Mon-Thu,05:00,22:00,246
+2026-12-02,Fri,05:00,23:00,254
+2026-12-02,Sat-Sun,05:00,23:00,250
+2026-12-02,2026-12-24,05:00,23:00,264
+2026-12-02,2026-12-31,05:00,23:00,264

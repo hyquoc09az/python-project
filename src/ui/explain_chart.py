@@ -1,0 +1,139 @@
+"""M10: Biểu đồ Plotly giải thích mục 'Vì sao chọn giờ này?' từ cùng kết quả tính toán M09."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import plotly.graph_objects as go
+
+
+def build_departure_explanation_figure(advice: dict[str, Any]) -> go.Figure:
+    """
+    Vẽ biểu đồ Plotly giải thích giờ xuất phát:
+    - Các chuyến lịch sử tương tự (chạm xem chi tiết ngày, phút thực tế, nguồn dữ liệu).
+    - Đường trung vị (Ngày thường) và mốc P90 (Hôm nay đi thi).
+    - Phần dự phòng (buffer = P90 - trung vị).
+    - Khi dùng fallback ước tính từ đồ thị, hiển thị rõ đường ước tính từ đồ thị.
+    """
+    observations = advice.get("observations", [])
+    median_min = advice.get("median_minutes")
+    p90_min = advice.get("p90_minutes")
+    chosen_min = advice["chosen_minutes"]
+    graph_min = advice["graph_estimated_minutes"]
+    travel_mode = advice["travel_mode"]
+    used_fallback = advice["used_fallback"]
+
+    fig = go.Figure()
+
+    if observations:
+        x_labels = [o["date_label"] for o in observations]
+        y_vals = [o["actual_minutes"] for o in observations]
+        colors = [
+            "#1E88E5" if o.get("data_source") == "real" else "#90A4AE"
+            for o in observations
+        ]
+        hover_texts = []
+        for o in observations:
+            src_lbl = "Nhật ký thực tế" if o.get("data_source") == "real" else "Dữ liệu minh họa"
+            wait_txt = f"<br>Chờ xe: {o['wait_minutes']} phút" if o.get("wait_minutes") is not None else ""
+            note_txt = f"<br>Ghi chú: {o['notes']}" if o.get("notes") else ""
+            hover_texts.append(
+                f"<b>{o['date_label']}</b><br>"
+                f"Thời lượng thực tế: <b>{o['actual_minutes']:.1f} phút</b>"
+                f"{wait_txt}<br>Nguồn: {src_lbl}{note_txt}"
+            )
+
+        fig.add_trace(
+            go.Scatter(
+                x=x_labels,
+                y=y_vals,
+                mode="markers+lines",
+                name="Chuyến tương tự đã đi",
+                marker=dict(size=11, color=colors, line=dict(width=1.5, color="#FFFFFF")),
+                line=dict(color="#BBDEFB", width=2),
+                hovertemplate="%{text}<extra></extra>",
+                text=hover_texts,
+            )
+        )
+
+        # Vùng dự phòng (P50 -> P90) khi có cả trung vị và P90
+        if median_min is not None and p90_min is not None and p90_min > median_min:
+            fig.add_hrect(
+                y0=median_min,
+                y1=p90_min,
+                fillcolor="rgba(255, 152, 0, 0.14)",
+                line_width=0,
+                annotation_text=f"Dự phòng +{p90_min - median_min:.1f} phút",
+                annotation_position="top right",
+                annotation_font=dict(size=11, color="#E65100"),
+            )
+
+        if median_min is not None:
+            is_active = (not used_fallback) and travel_mode == "normal"
+            fig.add_hline(
+                y=median_min,
+                line_dash="solid" if is_active else "dash",
+                line_width=3 if is_active else 1.8,
+                line_color="#2E7D32",
+                annotation_text=(
+                    f"Trung vị (Ngày thường): {median_min:.1f} phút"
+                    + (" ★ Đang dùng" if is_active else "")
+                ),
+                annotation_position="bottom left",
+                annotation_font=dict(size=11, color="#1B5E20"),
+            )
+
+        if p90_min is not None:
+            is_active = (not used_fallback) and travel_mode == "exam"
+            fig.add_hline(
+                y=p90_min,
+                line_dash="solid" if is_active else "dot",
+                line_width=3 if is_active else 2.0,
+                line_color="#D84315",
+                annotation_text=(
+                    f"P90 (Hôm nay đi thi): {p90_min:.1f} phút"
+                    + (" ★ Đang dùng" if is_active else "")
+                ),
+                annotation_position="top left",
+                annotation_font=dict(size=11, color="#BF360C"),
+            )
+    else:
+        # Chưa có chuyến lịch sử nào: vẽ cột ước tính từ đồ thị để người dùng thấy trực quan
+        fig.add_trace(
+            go.Bar(
+                x=["Ước tính từ đồ thị"],
+                y=[graph_min],
+                name="Ước tính định tuyến",
+                marker_color="#00897B",
+                width=[0.4],
+                hovertemplate="Ước tính từ đồ thị: <b>%{y:.1f} phút</b><extra></extra>",
+            )
+        )
+
+    if used_fallback and observations:
+        fig.add_hline(
+            y=graph_min,
+            line_dash="solid",
+            line_width=3,
+            line_color="#00897B",
+            annotation_text=f"Ước tính đồ thị (Đang dùng): {graph_min:.1f} phút",
+            annotation_position="top left",
+            annotation_font=dict(size=11, color="#00695C"),
+        )
+
+    title_text = (
+        f"Vì sao nên xuất phát lúc {advice['recommended_departure_str']}? "
+        f"(Áp dụng: {chosen_min:.1f} phút · n={advice['sample_count']})"
+    )
+
+    fig.update_layout(
+        title=dict(text=title_text, font=dict(size=14)),
+        xaxis_title="Các chuyến tương tự",
+        yaxis_title="Thời lượng (phút)",
+        hovermode="closest",
+        height=340,
+        margin=dict(l=40, r=20, t=55, b=45),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+        template="plotly_white",
+    )
+    return fig

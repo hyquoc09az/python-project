@@ -1,0 +1,357 @@
+{
+  "sources": [
+    {
+      "file_path": "data/sample/metro_14_ga.geojson",
+      "category": "metro_stations",
+      "source_url": "https://www.citylines.co/api/ho-chi-minh-city/raw_source/stations",
+      "retrieved_date": "2026-11-05",
+      "usable_fields": [
+        "id",
+        "name",
+        "sequence",
+        "mode",
+        "coordinates[lon,lat]"
+      ],
+      "capability": "routing_and_lookup",
+      "data_label": "official_or_collected",
+      "notes": "14 ga Metro số 1 (M1-01..M1-14); tọa độ tâm ga, chưa phải tọa độ cửa ga."
+    },
+    {
+      "file_path": "data/sample/do_thi_metro.json",
+      "category": "metro_graph",
+      "source_url": "https://www.citylines.co/api/ho-chi-minh-city/raw_source/stations",
+      "retrieved_date": "2026-11-05",
+      "usable_fields": [
+        "nodes(id,name,lat,lon,sequence,mode)",
+        "edges(from,to,mode,route_id,distance_m_straight,minutes,minutes_source)"
+      ],
+      "capability": "routing_and_lookup",
+      "data_label": "sample_estimate",
+      "notes": "14 ga và 26 cạnh có hướng; thời gian cạnh ước tính theo khoảng cách thẳng / 35 km/h + 30s."
+    },
+    {
+      "file_path": "data/sample/metro_fares.json",
+      "category": "metro_fares",
+      "source_url": "https://cdn.thuvienphapluat.vn/uploads/Hoidapphapluat/2024/NTKL/21112024/gia-ve-theo-luot-1.jpg ; https://cdn.thuvienphapluat.vn/uploads/nhadat/2025/TTHN/21032025/thong-bao-gia-ve.pdf",
+      "retrieved_date": "2026-11-22",
+      "usable_fields": [
+        "decision",
+        "currency",
+        "cash[origin][dest]",
+        "cashless[origin][dest]"
+      ],
+      "capability": "fare_table",
+      "data_label": "official_or_collected",
+      "notes": "Bảng vé 14x14 ga theo QĐ 5327/QĐ-UBND (tiền mặt) và thông báo HURC1 20/01/2025 (không tiền mặt giảm 1.000đ)."
+    },
+    {
+      "file_path": "data/sample/thu_tu_tram_xe_buyt.csv",
+      "category": "bus_stop_sequence",
+      "source_url": "https://buyttphcm.com.vn/RouteFinding",
+      "retrieved_date": "2026-11-05",
+      "usable_fields": [
+        "route_ref",
+        "direction",
+        "sequence",
+        "stop_occurrence_id",
+        "stop_name",
+        "source_url"
+      ],
+      "capability": "lookup_only",
+      "data_label": "official_or_collected",
+      "notes": "178 dòng thứ tự trạm thuộc 6 tổ hợp tuyến–chiều (153: 0/1, 154: 0/1, 155: 0, 156V: 0). Thiếu tọa độ và thời gian cạnh nên chỉ dùng tra cứu."
+    },
+    {
+      "file_path": "data/sample/nguon_xe_buyt.json",
+      "category": "bus_source_metadata",
+      "source_url": "https://buyttphcm.com.vn/RouteFinding",
+      "retrieved_date": "2026-11-05",
+      "usable_fields": [
+        "date",
+        "authority_route_lookup",
+        "directions(route_ref,direction,stops_count,source_url)"
+      ],
+      "capability": "lookup_only",
+      "data_label": "official_or_collected",
+      "notes": "Danh mục 6 URL Moovit theo từng tuyến–chiều và cổng tra cứu chính thức buyttphcm.com.vn."
+    },
+    {
+      "file_path": "data/sample/do_thi_da_phuong_thuc.json",
+      "category": "multimodal_graph",
+      "source_url": "Tổng hợp từ metro_14_ga.geojson, metro_fares.json và mô hình mẫu Project-CK",
+      "retrieved_date": "2026-11-22",
+      "usable_fields": [
+        "routes",
+        "waits",
+        "fares",
+        "nodes(id,name,lat,lon)",
+        "edges(from,to,mode,route_id,bus_ref,minutes)"
+      ],
+      "capability": "routing_and_lookup",
+      "data_label": "sample_estimate",
+      "notes": "36 đỉnh (14 Metro + 22 buýt thuộc 153, 154, 155, 156V) và 67 cạnh (26 Metro + 23 Bus + 18 Walk). Đủ dữ liệu để tìm đường đa phương thức bản demo."
+    },
+    {
+      "file_path": "data/sample/pilot_bus153_metro1.json",
+      "category": "pilot_case",
+      "source_url": "Dữ liệu thí điểm nhóm Project-CK + metro_fares.json",
+      "retrieved_date": "2026-11-22",
+      "usable_fields": [
+        "routes",
+        "waits",
+        "fares",
+        "nodes",
+        "edges"
+      ],
+      "capability": "routing_and_lookup",
+      "data_label": "sample_estimate",
+      "notes": "Ca đối chiếu Bến tàu thủy Bình An → Ga An Phú → Bến Thành (32,5 phút, 11.000đ, 1 lần chuyển)."
+    },
+    {
+      "file_path": "data/sample/do_tre_xe_buyt_mo_phong.csv",
+      "category": "bus_delay_simulated",
+      "source_url": "Sinh nội bộ từ data/sample/gia_dinh_mo_phong.json (seed=24)",
+      "retrieved_date": "2026-11-05",
+      "usable_fields": [
+        "observation_id",
+        "route_ref",
+        "hour_local",
+        "minute_local",
+        "period",
+        "weather",
+        "delay_minutes",
+        "delayed",
+        "split",
+        "data_kind"
+      ],
+      "capability": "simulation_only",
+      "data_label": "simulated",
+      "notes": "1.152 quan sát mô phỏng (864 train / 288 test) dùng cho Naive Bayes minh họa độ trễ. Luôn gắn nhãn Dữ liệu mô phỏng."
+    },
+    {
+      "file_path": "data/sample/gia_dinh_mo_phong.json",
+      "category": "simulation_assumptions",
+      "source_url": "Tài liệu giả định nội bộ Project-CK",
+      "retrieved_date": "2026-11-05",
+      "usable_fields": [
+        "kind",
+        "seed",
+        "route_refs",
+        "timezone",
+        "periods",
+        "weather_categories",
+        "delay_definition"
+      ],
+      "capability": "simulation_only",
+      "data_label": "simulated",
+      "notes": "Ghi nhận công thức sinh dữ liệu trễ mô phỏng cho Naive Bayes."
+    }
+  ],
+  "scope_classification": {
+    "routable_routes": [
+      "153_DI",
+      "153_VE",
+      "154_DI",
+      "154_VE",
+      "155_VONG",
+      "156V_VONG",
+      "M1"
+    ],
+    "lookup_only_route_directions": [
+      {
+        "route_ref": "153",
+        "direction": "0",
+        "stop_occurrences": 34,
+        "unique_stop_names": 34,
+        "capability": "lookup_only"
+      },
+      {
+        "route_ref": "153",
+        "direction": "1",
+        "stop_occurrences": 32,
+        "unique_stop_names": 32,
+        "capability": "lookup_only"
+      },
+      {
+        "route_ref": "154",
+        "direction": "0",
+        "stop_occurrences": 37,
+        "unique_stop_names": 36,
+        "capability": "lookup_only"
+      },
+      {
+        "route_ref": "154",
+        "direction": "1",
+        "stop_occurrences": 34,
+        "unique_stop_names": 34,
+        "capability": "lookup_only"
+      },
+      {
+        "route_ref": "155",
+        "direction": "0",
+        "stop_occurrences": 18,
+        "unique_stop_names": 17,
+        "capability": "lookup_only"
+      },
+      {
+        "route_ref": "156V",
+        "direction": "0",
+        "stop_occurrences": 23,
+        "unique_stop_names": 19,
+        "capability": "lookup_only"
+      }
+    ],
+    "simulation_only_files": [
+      "data/sample/do_tre_xe_buyt_mo_phong.csv",
+      "data/sample/gia_dinh_mo_phong.json"
+    ]
+  },
+  "demo_inventory": {
+    "metro_stations_count": 14,
+    "bus_stop_order_rows": 178,
+    "bus_route_direction_combos": 6,
+    "multimodal_nodes_count": 36,
+    "multimodal_metro_nodes": 14,
+    "multimodal_bus_nodes": 22,
+    "multimodal_edges_total": 67,
+    "multimodal_edges_by_mode": {
+      "metro": 26,
+      "bus": 23,
+      "walk": 18
+    },
+    "bus_metro_walk_links": [
+      {
+        "from_stop": "B153_AN_PHU_DI",
+        "from_name": "Trạm Cạnh Ga Metro An Phú (Chiều đi)",
+        "to_stop": "M1-07",
+        "to_name": "An Phú",
+        "minutes": 1.5
+      },
+      {
+        "from_stop": "M1-07",
+        "from_name": "An Phú",
+        "to_stop": "B153_AN_PHU_DI",
+        "to_name": "Trạm Cạnh Ga Metro An Phú (Chiều đi)",
+        "minutes": 1.5
+      },
+      {
+        "from_stop": "B153_AN_PHU_VE",
+        "from_name": "Trạm Cạnh Ga Metro An Phú (Chiều về)",
+        "to_stop": "M1-07",
+        "to_name": "An Phú",
+        "minutes": 2.0
+      },
+      {
+        "from_stop": "M1-07",
+        "from_name": "An Phú",
+        "to_stop": "B153_AN_PHU_VE",
+        "to_name": "Trạm Cạnh Ga Metro An Phú (Chiều về)",
+        "minutes": 2.0
+      },
+      {
+        "from_stop": "B154_DA_CAU_SG",
+        "from_name": "Bến xe Buýt Dạ Cầu Sài Gòn",
+        "to_stop": "M1-05",
+        "to_name": "Tân Cảng",
+        "minutes": 9.5
+      },
+      {
+        "from_stop": "M1-05",
+        "from_name": "Tân Cảng",
+        "to_stop": "B154_DA_CAU_SG",
+        "to_name": "Bến xe Buýt Dạ Cầu Sài Gòn",
+        "minutes": 9.5
+      },
+      {
+        "from_stop": "B154_GA_THAO_DIEN",
+        "from_name": "Ga Thảo Điền (Buýt 154)",
+        "to_stop": "M1-06",
+        "to_name": "Thảo Điền",
+        "minutes": 1.0
+      },
+      {
+        "from_stop": "M1-06",
+        "from_name": "Thảo Điền",
+        "to_stop": "B154_GA_THAO_DIEN",
+        "to_name": "Ga Thảo Điền (Buýt 154)",
+        "minutes": 1.0
+      },
+      {
+        "from_stop": "B154_GA_AN_PHU",
+        "from_name": "Ga An Phú (Buýt 154)",
+        "to_stop": "M1-07",
+        "to_name": "An Phú",
+        "minutes": 1.5
+      },
+      {
+        "from_stop": "M1-07",
+        "from_name": "An Phú",
+        "to_stop": "B154_GA_AN_PHU",
+        "to_name": "Ga An Phú (Buýt 154)",
+        "minutes": 1.5
+      },
+      {
+        "from_stop": "B155_GA_BEN_THANH",
+        "from_name": "Ga Bến Thành (Buýt 155)",
+        "to_stop": "M1-01",
+        "to_name": "Bến Thành",
+        "minutes": 1.0
+      },
+      {
+        "from_stop": "M1-01",
+        "from_name": "Bến Thành",
+        "to_stop": "B155_GA_BEN_THANH",
+        "to_name": "Ga Bến Thành (Buýt 155)",
+        "minutes": 1.0
+      },
+      {
+        "from_stop": "B155_HAM_NGHI",
+        "from_name": "Trạm trung chuyển xe buýt Hàm Nghi",
+        "to_stop": "M1-01",
+        "to_name": "Bến Thành",
+        "minutes": 3.5
+      },
+      {
+        "from_stop": "M1-01",
+        "from_name": "Bến Thành",
+        "to_stop": "B155_HAM_NGHI",
+        "to_name": "Trạm trung chuyển xe buýt Hàm Nghi",
+        "minutes": 3.5
+      },
+      {
+        "from_stop": "B155_CHO_BEN_THANH",
+        "from_name": "Chợ Bến Thành",
+        "to_stop": "M1-01",
+        "to_name": "Bến Thành",
+        "minutes": 2.5
+      },
+      {
+        "from_stop": "M1-01",
+        "from_name": "Bến Thành",
+        "to_stop": "B155_CHO_BEN_THANH",
+        "to_name": "Chợ Bến Thành",
+        "minutes": 2.5
+      },
+      {
+        "from_stop": "B156V_GA_BEN_THANH",
+        "from_name": "Ga Bến Thành (Buýt 156V)",
+        "to_stop": "M1-01",
+        "to_name": "Bến Thành",
+        "minutes": 1.0
+      },
+      {
+        "from_stop": "M1-01",
+        "from_name": "Bến Thành",
+        "to_stop": "B156V_GA_BEN_THANH",
+        "to_name": "Ga Bến Thành (Buýt 156V)",
+        "minutes": 1.0
+      }
+    ],
+    "metro_fare_pairs": {
+      "cash": 196,
+      "cashless": 196
+    }
+  },
+  "validation_issues": [],
+  "schema_alignment_ready": true
+}

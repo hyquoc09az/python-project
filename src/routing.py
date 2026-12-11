@@ -1,5 +1,3 @@
-# Người phụ trách Chức năng 1: Phạm Đỗ Nhật Tâm (50.01.103.066)
-# AI-assisted: Codex
 import heapq
 import math
 from itertools import count

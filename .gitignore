@@ -9,6 +9,7 @@ venv/
 .env.*
 !.env.example
 .streamlit/secrets.toml
+data/local_demo.db
 *.log
 .DS_Store
 Thumbs.db

@@ -1,5 +1,3 @@
-# Người phụ trách Chức năng 1: Phạm Đỗ Nhật Tâm (50.01.103.066)
-# AI-assisted: Codex
 """Các ca nhỏ để cộng tay; dữ liệu giả lập không nối vào Metro thật."""
 import json
 import math
