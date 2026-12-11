@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from typing import Any
 
 import pandas as pd
 from sqlalchemy import Engine, select
 
-from src.db import to_vn_tz, trips
+from src.db import first_valid_vn_dt, trip_legs, trips
 
 
 def load_user_trips_df(
@@ -23,26 +23,37 @@ def load_user_trips_df(
     """Đọc nhật ký chuyến của user_id từ DB và lọc theo ngày, tuyến, hành trình và nguồn dữ liệu."""
     with engine.connect() as conn:
         rows = conn.execute(select(trips).where(trips.c.user_id == user_id)).mappings().all()
+        if not rows:
+            return pd.DataFrame()
+        trip_ids = [int(r["id"]) for r in rows]
+        leg_rows = conn.execute(
+            select(trip_legs.c.trip_id, trip_legs.c.route_code).where(
+                trip_legs.c.trip_id.in_(trip_ids)
+            )
+        ).all()
 
-    if not rows:
-        return pd.DataFrame()
+    leg_map: dict[int, set[str]] = {}
+    for tid, rcode in leg_rows:
+        if rcode:
+            leg_map.setdefault(int(tid), set()).add(str(rcode))
 
     df = pd.DataFrame([dict(r) for r in rows])
+    df["leg_route_codes"] = df["id"].apply(lambda tid: sorted(leg_map.get(int(tid), set())))
 
     # Chuẩn hóa mốc thời gian tham chiếu theo múi giờ VN
-    ref_dts = []
-    for _, row in df.iterrows():
-        raw_ts = row.get("started_at") or row.get("target_arrival_at") or row.get("created_at")
-        if isinstance(raw_ts, str):
-            raw_ts = datetime.fromisoformat(raw_ts)
-        ref_dts.append(to_vn_tz(raw_ts) if isinstance(raw_ts, datetime) else None)
-    df["ref_dt"] = ref_dts
+    df["ref_dt"] = [
+        first_valid_vn_dt(row, "started_at", "target_arrival_at", "created_at")
+        for _, row in df.iterrows()
+    ]
     df["ref_date"] = df["ref_dt"].apply(lambda d: d.date() if d is not None else None)
 
     if data_source and data_source != "all":
         df = df[df["data_source"] == data_source]
     if route_code and route_code != "all":
-        df = df[df["primary_route_code"] == route_code]
+        route_mask = (df["primary_route_code"] == route_code) | df["leg_route_codes"].apply(
+            lambda codes: route_code in codes
+        )
+        df = df[route_mask]
     if route_label and route_label != "all":
         df = df[df["route_label"] == route_label]
     if date_from is not None:
@@ -51,6 +62,20 @@ def load_user_trips_df(
         df = df[df["ref_date"].notna() & (df["ref_date"] <= date_to)]
 
     return df.reset_index(drop=True)
+
+
+def list_user_route_codes(df: pd.DataFrame) -> list[str]:
+    """Lấy danh sách mã tuyến duy nhất xuất hiện ở tuyến chính hoặc các chặng con."""
+    if df is None or df.empty:
+        return []
+    codes: set[str] = set()
+    if "primary_route_code" in df.columns:
+        codes.update(str(x) for x in df["primary_route_code"].dropna().tolist() if x)
+    if "leg_route_codes" in df.columns:
+        for leg_codes in df["leg_route_codes"]:
+            if isinstance(leg_codes, (list, set, tuple)):
+                codes.update(str(x) for x in leg_codes if x)
+    return sorted(codes)
 
 
 def compute_dashboard_metrics(df: pd.DataFrame) -> dict[str, Any]:

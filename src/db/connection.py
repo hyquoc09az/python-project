@@ -57,12 +57,29 @@ def now_vn() -> datetime:
 
 
 def to_vn_tz(dt: datetime | None) -> datetime | None:
-    """Chuẩn hóa datetime sang có múi giờ Asia/Ho_Chi_Minh (+07:00)."""
-    if dt is None:
+    """Chuẩn hóa datetime sang có múi giờ Asia/Ho_Chi_Minh (+07:00), bỏ qua NaT."""
+    if dt is None or str(dt) == "NaT":
         return None
+    if hasattr(dt, "to_pydatetime"):
+        dt = dt.to_pydatetime()
     if dt.tzinfo is None:
         return dt.replace(tzinfo=DEFAULT_TZ)
     return dt.astimezone(DEFAULT_TZ)
+
+
+def first_valid_vn_dt(row: Any, *cols: str) -> datetime | None:
+    """Lấy mốc thời gian hợp lệ đầu tiên trong row (an toàn với None, NaN, pd.NaT và chuỗi ISO)."""
+    for col in cols:
+        val = row.get(col)
+        if val is None or (isinstance(val, float) and val != val) or str(val) == "NaT":
+            continue
+        if isinstance(val, str):
+            val = datetime.fromisoformat(val)
+        if isinstance(val, datetime):
+            parsed = to_vn_tz(val)
+            if parsed is not None:
+                return parsed
+    return None
 
 
 def normalize_database_url(url: str) -> str:

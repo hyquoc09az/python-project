@@ -11,7 +11,11 @@ import streamlit as st
 from sqlalchemy import Engine
 
 from src.db import DEFAULT_TZ, now_vn
-from src.services.dashboard_stats import compute_dashboard_metrics, load_user_trips_df
+from src.services.dashboard_stats import (
+    compute_dashboard_metrics,
+    list_user_route_codes,
+    load_user_trips_df,
+)
 from src.services.departure_advisor import compute_departure_advice_from_df
 from src.services.ml_predictor import evaluate_duration_regression
 from src.ui.explain_chart import build_departure_explanation_figure
@@ -28,9 +32,7 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
         st.info("Bạn chưa có dữ liệu chuyến đi nào. Hãy lưu và hoàn tất chuyến ở mục Lập hành trình hoặc Chuyến của tôi.")
         return
 
-    route_options = ["all"] + sorted(
-        x for x in df_all["primary_route_code"].dropna().unique().tolist() if x
-    )
+    route_options = ["all"] + list_user_route_codes(df_all)
     label_options = ["all"] + sorted(df_all["route_label"].dropna().unique().tolist())
 
     # Bộ lọc ngày, tuyến, hành trình và nguồn dữ liệu
@@ -173,6 +175,17 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
     st.markdown("#### 🎯 Vì sao chọn giờ này? (Kiểm tra từ nhật ký đã lọc)")
     completed_df = df_filtered[df_filtered["status"] == "completed"]
     if not completed_df.empty:
+        explain_labels = completed_df["route_label"].value_counts().index.tolist()
+        if len(explain_labels) > 1:
+            picked_explain_label = st.selectbox(
+                "Hành trình kiểm chứng",
+                options=explain_labels,
+                key="dash_explain_route_label",
+            )
+            explain_df = completed_df[completed_df["route_label"] == picked_explain_label]
+        else:
+            explain_df = completed_df
+
         c_ex1, c_ex2 = st.columns(2)
         with c_ex1:
             check_time = st.time_input("Giờ cần có mặt kiểm chứng", value=time(7, 30), key="dash_check_time")
@@ -186,16 +199,20 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
             )
         target_dt = datetime.combine(now_vn().date(), check_time, tzinfo=DEFAULT_TZ)
         # Dùng thứ 2 (weekday) nếu hôm nay rơi vào cuối tuần nhưng dữ liệu lọc chủ yếu ngày thường
-        if target_dt.weekday() >= 5 and (completed_df["day_type"] == "weekday").any():
+        if target_dt.weekday() >= 5 and (explain_df["day_type"] == "weekday").any():
             days_back = target_dt.weekday() - 4
             target_dt = target_dt - timedelta(days=days_back)
 
-        est_fallback = float(completed_df["planned_minutes"].dropna().median()) if completed_df["planned_minutes"].notna().any() else 33.5
+        est_fallback = float(explain_df["planned_minutes"].dropna().median()) if explain_df["planned_minutes"].notna().any() else 33.5
+        sample_row = explain_df.iloc[0]
         advice = compute_departure_advice_from_df(
-            df_completed=completed_df,
+            df_completed=explain_df,
             target_arrival=target_dt,
             graph_estimated_minutes=est_fallback,
             travel_mode=check_mode,
+            route_signature=sample_row.get("route_signature"),
+            origin_stop_code=sample_row.get("origin_stop_code"),
+            dest_stop_code=sample_row.get("dest_stop_code"),
         )
         st.plotly_chart(
             build_departure_explanation_figure(advice),

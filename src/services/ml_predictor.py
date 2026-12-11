@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any
 
 import numpy as np
@@ -13,7 +12,7 @@ from sklearn.metrics import mean_absolute_error
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
-from src.db import to_vn_tz
+from src.db import first_valid_vn_dt
 
 MIN_TRIPS_FOR_ML = 10
 
@@ -27,15 +26,10 @@ def _prepare_ml_dataframe(df_completed: pd.DataFrame) -> pd.DataFrame:
     df = df[pd.to_numeric(df["actual_minutes"], errors="coerce").notna()].copy()
     df["actual_minutes"] = df["actual_minutes"].astype(float)
 
-    timestamps = []
-    for _, row in df.iterrows():
-        ts = row.get("started_at") or row.get("created_at")
-        if isinstance(ts, str):
-            ts = datetime.fromisoformat(ts)
-        ts = to_vn_tz(ts) if isinstance(ts, datetime) else None
-        timestamps.append(ts)
-
-    df["_ts"] = timestamps
+    df["_ts"] = [
+        first_valid_vn_dt(row, "started_at", "created_at")
+        for _, row in df.iterrows()
+    ]
     df = df[df["_ts"].notna()].sort_values("_ts").reset_index(drop=True)
     if df.empty:
         return df

@@ -7,7 +7,13 @@ from typing import Any
 import streamlit as st
 from sqlalchemy import Engine
 
-from src.services.auth import authenticate_user, create_user, ensure_demo_users, get_user_by_id
+from src.services.auth import (
+    _secret_demo_password,
+    authenticate_user,
+    create_user,
+    ensure_demo_users,
+    get_user_by_id,
+)
 
 
 def render_auth_gate(engine: Engine) -> dict[str, Any] | None:
@@ -45,10 +51,16 @@ def render_auth_gate(engine: Engine) -> dict[str, Any] | None:
                     st.success(f"Xin chào {user['display_name']}!")
                     st.rerun()
 
-        st.info(
-            "Tài khoản thử nghiệm của nhóm (cấu hình trong secrets / .env): "
-            "`huy` / `huy123` và `hoang` / `hoang123`."
-        )
+        huy_pw = _secret_demo_password("huy_password", "DEMO_HUY_PASSWORD", "huy123")
+        hoang_pw = _secret_demo_password("hoang_password", "DEMO_HOANG_PASSWORD", "hoang123")
+        if huy_pw == "huy123" and hoang_pw == "hoang123":
+            st.info(
+                "Tài khoản thử nghiệm mặc định: `huy` / `huy123` và `hoang` / `hoang123`."
+            )
+        else:
+            st.info(
+                "Tài khoản thử nghiệm: `huy` và `hoang` (mật khẩu đang dùng theo cấu hình `.env` / `secrets.toml`)."
+            )
 
     with tab_register:
         with st.form("register_form", clear_on_submit=True):

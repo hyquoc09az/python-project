@@ -206,13 +206,37 @@ def create_planned_trip(
     saved_route_id: int | None = None,
     notes: str | None = None,
     data_source: str = "real",
+    deduplicate: bool = False,
 ) -> dict[str, Any]:
     """Lưu chuyến dự kiến từ kết quả tìm đường M04 kèm đầy đủ các chặng."""
     now = now_vn()
     label = (route_label or f"{origin_name} → {dest_name}").strip()
     criterion = option["criteria"][0] if option.get("criteria") else "time"
+    target_vn = to_vn_tz(target_arrival_at)
+    route_sig = option.get("route_signature")
 
     with engine.begin() as conn:
+        if deduplicate:
+            candidates = conn.execute(
+                select(trips)
+                .where(
+                    and_(
+                        trips.c.user_id == user_id,
+                        trips.c.status == "planned",
+                        trips.c.origin_stop_code == origin_stop_code,
+                        trips.c.dest_stop_code == dest_stop_code,
+                        trips.c.route_signature == route_sig,
+                        trips.c.travel_mode == travel_mode,
+                    )
+                )
+                .order_by(desc(trips.c.id))
+            ).mappings().all()
+            for cand in candidates:
+                if to_vn_tz(cand["target_arrival_at"]) == target_vn:
+                    existing = _attach_legs(conn, dict(cand))
+                    existing["already_existed"] = True
+                    return existing
+
         res = conn.execute(
             trips.insert().values(
                 user_id=user_id,
@@ -222,13 +246,13 @@ def create_planned_trip(
                 origin_name=origin_name,
                 dest_stop_code=dest_stop_code,
                 dest_name=dest_name,
-                route_signature=option.get("route_signature"),
+                route_signature=route_sig,
                 primary_route_code=option.get("primary_route_code"),
                 criterion=criterion,
                 status="planned",
                 travel_mode=travel_mode,
                 day_type=day_type,
-                target_arrival_at=to_vn_tz(target_arrival_at),
+                target_arrival_at=target_vn,
                 recommended_departure_at=to_vn_tz(recommended_departure_at),
                 planned_minutes=float(option["minutes"]) if option.get("minutes") is not None else None,
                 planned_fare_vnd=int(option["fare_vnd"]) if option.get("fare_vnd") is not None else None,
@@ -247,7 +271,9 @@ def create_planned_trip(
         trip_id = int(res.inserted_primary_key[0])
         _insert_legs(conn, trip_id, option.get("legs", []))
         row = dict(conn.execute(select(trips).where(trips.c.id == trip_id)).mappings().one())
-        return _attach_legs(conn, row)
+        attached = _attach_legs(conn, row)
+        attached["already_existed"] = False
+        return attached
 
 
 def create_manual_trip(
@@ -382,7 +408,6 @@ def list_trips(
             select(trips)
             .where(and_(*conditions))
             .order_by(desc(trips.c.created_at), desc(trips.c.id))
-            .limit(limit)
         ).mappings().all()
 
         results: list[dict[str, Any]] = []
@@ -391,7 +416,10 @@ def list_trips(
             if include_legs:
                 item = _attach_legs(conn, item)
             else:
-                item["legs"] = []
+                leg_codes_rows = conn.execute(
+                    select(trip_legs.c.route_code).where(trip_legs.c.trip_id == item["id"])
+                ).scalars().all()
+                item["legs"] = [{"route_code": rc} for rc in leg_codes_rows if rc]
                 item["status_label"] = STATUS_LABELS.get(item["status"], item["status"])
                 item["actual_fare_display"] = format_fare_display(item["actual_fare_vnd"])
 
@@ -424,7 +452,11 @@ def list_trips(
                 if kw not in haystack:
                     continue
 
+            if not include_legs:
+                item["legs"] = []
             results.append(item)
+            if len(results) >= limit:
+                break
     return results
 
 

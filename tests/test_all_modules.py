@@ -13,9 +13,14 @@ from src.data_catalog import audit_dataset
 from src.db import DEFAULT_TZ, fares, get_engine, init_db, now_vn, route_edges, routes, stops, trip_legs
 from src.etl import load_snapshot_to_db
 from src.services.auth import authenticate_user, create_user, ensure_demo_users
-from src.services.dashboard_stats import compute_dashboard_metrics, load_user_trips_df
+from src.services.dashboard_stats import (
+    compute_dashboard_metrics,
+    list_user_route_codes,
+    load_user_trips_df,
+)
 from src.services.departure_advisor import advise_departure_from_db, compute_departure_advice_from_df
 from src.services.ml_predictor import evaluate_duration_regression
+from src.services.osm_network import load_osm_routes, match_leg_geometry
 from src.services.route_planner import compare_route_options, lookup_route_stop_sequence
 from src.services.trip_manager import (
     complete_trip,
@@ -360,6 +365,115 @@ class AllModulesTests(unittest.TestCase):
         ml_res = evaluate_duration_regression(df_huy)
         self.assertTrue(ml_res["ready"])
         self.assertGreaterEqual(ml_res["mae_ml"], 0.0)
+
+    def test_osm_network_and_leg_geometry_matching(self) -> None:
+        load_snapshot_to_db(self.engine)
+        metro_osm = load_osm_routes("metro")
+        bus_osm = load_osm_routes("bus")
+        self.assertGreaterEqual(len(metro_osm), 2)
+        self.assertGreater(len(bus_osm), 300)
+
+        plan = compare_route_options(self.engine, "B153_BINH_AN_DI", "M1-01")
+        self.assertIn("stop_map", plan)
+        legs = plan["options"][0]["legs"]
+        metro_legs = [leg for leg in legs if leg["mode"] == "metro"]
+        walk_legs = [leg for leg in legs if leg["mode"] == "walk"]
+        self.assertTrue(metro_legs)
+        self.assertTrue(walk_legs)
+
+        metro_shape = match_leg_geometry(metro_legs[0])
+        self.assertIsNotNone(metro_shape)
+        self.assertGreaterEqual(len(metro_shape), 2)
+        self.assertIsNone(match_leg_geometry(walk_legs[0]))
+
+    def test_manual_trip_advisor_merge_dedup_and_dashboard_leg_filters(self) -> None:
+        seed_demo_data(self.engine)
+        huy = authenticate_user(self.engine, "huy", "huy123")
+        assert huy is not None
+
+        plan = compare_route_options(self.engine, "B153_BINH_AN_DI", "M1-01")
+        opt = plan["options"][0]
+        target = datetime(2026, 11, 25, 7, 30, tzinfo=DEFAULT_TZ)
+
+        # 1. Chuyến thủ công cùng cặp trạm & tuyến thành phần được ghép chung vào n
+        create_manual_trip(
+            self.engine,
+            huy["id"],
+            route_label="Nhà → Trường (thủ công)",
+            origin_name=plan["start_name"],
+            dest_name=plan["goal_name"],
+            origin_stop_code="B153_BINH_AN_DI",
+            dest_stop_code="M1-01",
+            primary_route_code="153_DI",
+            status="completed",
+            day_type="weekday",
+            started_at=datetime(2026, 11, 24, 6, 55, tzinfo=DEFAULT_TZ),
+            ended_at=datetime(2026, 11, 24, 7, 29, tzinfo=DEFAULT_TZ),
+            actual_minutes=34.0,
+            actual_fare_vnd=11000,
+        )
+        adv = advise_departure_from_db(
+            self.engine,
+            huy["id"],
+            target,
+            opt["minutes"],
+            travel_mode="normal",
+            route_signature=opt["route_signature"],
+            origin_stop_code="B153_BINH_AN_DI",
+            dest_stop_code="M1-01",
+        )
+        self.assertEqual(adv["sample_count"], 12)
+
+        # 2. Lưu chuyến dự kiến có deduplicate=True chống bấm lặp
+        first_planned = create_planned_trip(
+            self.engine,
+            huy["id"],
+            opt,
+            "B153_BINH_AN_DI",
+            plan["start_name"],
+            "M1-01",
+            plan["goal_name"],
+            target_arrival_at=target,
+            deduplicate=True,
+        )
+        second_planned = create_planned_trip(
+            self.engine,
+            huy["id"],
+            opt,
+            "B153_BINH_AN_DI",
+            plan["start_name"],
+            "M1-01",
+            plan["goal_name"],
+            target_arrival_at=target,
+            deduplicate=True,
+        )
+        self.assertFalse(first_planned["already_existed"])
+        self.assertTrue(second_planned["already_existed"])
+        self.assertEqual(first_planned["id"], second_planned["id"])
+
+        # 3. Chuyến thủ công trạng thái planned -> start -> complete
+        manual_plan = create_manual_trip(
+            self.engine,
+            huy["id"],
+            route_label="Thủ công dự kiến",
+            origin_name="Bình An",
+            dest_name="Bến Thành",
+            primary_route_code="153_DI",
+            status="planned",
+            target_arrival_at=target,
+        )
+        self.assertEqual(manual_plan["status"], "planned")
+        t_started, c1 = start_trip(self.engine, huy["id"], manual_plan["id"])
+        self.assertTrue(c1)
+        self.assertEqual(t_started["status"], "in_progress")
+
+        # 4. Dashboard & list_trips lọc được cả mã tuyến ở chặng con (M1)
+        df_all = load_user_trips_df(self.engine, huy["id"])
+        self.assertIn("M1", list_user_route_codes(df_all))
+        df_m1 = load_user_trips_df(self.engine, huy["id"], route_code="M1")
+        self.assertEqual(len(df_m1[df_m1["data_source"] == "demo_sample"]), 11)
+        listed_m1 = list_trips(self.engine, huy["id"], route_code="M1", include_legs=False, limit=5)
+        self.assertEqual(len(listed_m1), 5)
 
 
 if __name__ == "__main__":

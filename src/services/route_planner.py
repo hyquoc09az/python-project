@@ -305,6 +305,7 @@ def compare_route_options(
             "options": [],
             "warnings": [],
             "error": "Điểm đi hoặc điểm đến không có trong mạng lưới tìm đường.",
+            "stop_map": stop_map,
             "delay_simulated": bool(delay_model is not None),
         }
 
@@ -332,6 +333,7 @@ def compare_route_options(
             ],
             "warnings": ["Điểm đi và điểm đến trùng nhau."],
             "error": None,
+            "stop_map": stop_map,
             "delay_simulated": False,
         }
 
@@ -443,6 +445,7 @@ def compare_route_options(
         "options": options,
         "warnings": warnings,
         "error": no_path_error if not options else None,
+        "stop_map": stop_map,
         "delay_simulated": bool(delay_model is not None),
         "delay_context": {"period": period, "weather": weather} if delay_model is not None else None,
     }

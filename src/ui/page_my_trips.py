@@ -127,7 +127,8 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
         with st.form(f"complete_active_form_{active_trip['id']}"):
             c1, c2 = st.columns(2)
             with c1:
-                has_fare = st.checkbox("Ghi tiền thực trả", value=True)
+                has_planned_fare = active_trip["planned_fare_vnd"] is not None
+                has_fare = st.checkbox("Ghi tiền thực trả", value=has_planned_fare)
                 fare_input = st.number_input(
                     "Tiền thực trả (VNĐ, 0 = vé 0 đồng)",
                     min_value=0,
@@ -329,7 +330,7 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                             t["id"],
                             actual_fare_vnd=int(new_fare) if fare_mode == "recorded" else None,
                             wait_minutes=float(new_wait) if new_wait > 0 else None,
-                            actual_minutes=float(new_actual) if (t["status"] == "completed" or new_actual > 0) else t["actual_minutes"],
+                            actual_minutes=float(new_actual) if t["status"] == "completed" else t["actual_minutes"],
                             notes=new_note,
                         )
                         _set_flash("success", f"Đã cập nhật chuyến #{t['id']}.")
@@ -347,17 +348,18 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
             stop_opts[f"{s['stop_name']} ({s['stop_code']})"] = s
 
         manual_form_gen = int(st.session_state.get("manual_form_gen", 0))
+        manual_status = st.radio(
+            "Trạng thái chuyến",
+            options=["completed", "planned"],
+            format_func=lambda s: (
+                "✅ Đã đến (nhập bù nhật ký đã đi)"
+                if s == "completed"
+                else "🕒 Dự kiến (tạo trước để bấm Bắt đầu sau)"
+            ),
+            horizontal=True,
+            key="manual_status_radio",
+        )
         with st.form("manual_trip_form", clear_on_submit=True):
-            manual_status = st.radio(
-                "Trạng thái chuyến",
-                options=["completed", "planned"],
-                format_func=lambda s: (
-                    "✅ Đã đến (nhập bù nhật ký đã đi)"
-                    if s == "completed"
-                    else "🕒 Dự kiến (tạo trước để bấm Bắt đầu sau)"
-                ),
-                horizontal=True,
-            )
             label = st.text_input("Tên hành trình", value="Nhà → Trường")
             c1, c2 = st.columns(2)
             with c1:
@@ -377,24 +379,36 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
 
             c3, c4 = st.columns(2)
             with c3:
-                trip_date = st.date_input("Ngày thực hiện", value=now_vn().date())
-                start_t = st.time_input("Giờ bắt đầu", value=time(6, 55))
+                trip_date = st.date_input(
+                    "Ngày thực hiện" if manual_status == "completed" else "Ngày dự kiến",
+                    value=now_vn().date(),
+                )
+                start_t = st.time_input(
+                    "Giờ bắt đầu" if manual_status == "completed" else "Giờ dự kiến đến / đi",
+                    value=time(6, 55),
+                )
             with c4:
-                actual_min = st.number_input("Thời lượng thực tế (phút)", min_value=1.0, value=34.0, step=1.0)
-                wait_min = st.number_input("Số phút chờ xe (tuỳ chọn)", min_value=0.0, value=5.0, step=1.0)
+                if manual_status == "completed":
+                    actual_min = st.number_input("Thời lượng thực tế (phút)", min_value=1.0, value=34.0, step=1.0)
+                    wait_min = st.number_input("Số phút chờ xe (tuỳ chọn)", min_value=0.0, value=5.0, step=1.0)
+                else:
+                    actual_min = 0.0
+                    wait_min = 0.0
+                    st.info("Chuyến dự kiến sẽ hiện nút **Bắt đầu chuyến ngay** ở đầu trang.")
 
             c5, c6 = st.columns(2)
             with c5:
                 primary_route = st.text_input("Mã tuyến chính (vd: 153_DI, M1, 154)", value="153_DI")
                 planned_min = st.number_input("Thời lượng dự kiến (phút, 0 nếu không rõ)", min_value=0.0, value=33.5, step=0.5)
             with c6:
+                fare_title = "Tiền vé thực trả" if manual_status == "completed" else "Tiền vé dự kiến"
                 manual_fare_mode = st.radio(
-                    "Tiền vé thực trả",
+                    fare_title,
                     ["recorded", "unset"],
                     format_func=lambda x: "Nhập số tiền (0 đ = miễn phí)" if x == "recorded" else "Chưa ghi tiền (để trống)",
                     horizontal=True,
                 )
-                manual_fare = st.number_input("Số tiền thực trả (VNĐ)", min_value=0, value=11000, step=1000)
+                manual_fare = st.number_input("Số tiền (VNĐ)", min_value=0, value=11000, step=1000)
 
             notes = st.text_area("Ghi chú", placeholder="vd: Trời mưa nhẹ, chờ xe 153 hơi lâu...")
             submitted = st.form_submit_button("💾 Lưu chuyến thủ công", type="primary", width="stretch")

@@ -9,7 +9,7 @@ from typing import Any
 import pandas as pd
 from sqlalchemy import Engine, and_, select
 
-from src.db import to_vn_tz, trips
+from src.db import first_valid_vn_dt, to_vn_tz, trips
 
 MIN_SAMPLES_NORMAL = 3
 MIN_SAMPLES_EXAM = 5
@@ -75,13 +75,33 @@ def compute_departure_advice_from_df(
         df["actual_minutes"] = df["actual_minutes"].astype(float)
         df = df[df["actual_minutes"] >= 0]
 
-    # 1. Lọc theo cùng hành trình (ưu tiên route_signature, fallback origin+dest)
+    # 1. Lọc theo cùng hành trình (ưu tiên route_signature + chuyến thủ công tương thích, fallback origin+dest)
     matched_by = "none"
     if not df.empty:
+        sig_mask = pd.Series(False, index=df.index)
         if route_signature and "route_signature" in df.columns:
-            sig_df = df[df["route_signature"] == route_signature]
-        else:
-            sig_df = pd.DataFrame()
+            sig_mask = df["route_signature"] == route_signature
+
+            # Ghép thêm các chuyến nhập thủ công cùng cặp trạm nếu tuyến chính tương thích với route_signature
+            if "|" in route_signature and origin_stop_code and dest_stop_code and {"origin_stop_code", "dest_stop_code"}.issubset(df.columns):
+                sig_prefix, sig_chain = route_signature.split("|", 1)
+                chain_tokens = set(sig_chain.split("-"))
+
+                def _is_compatible_manual(row: pd.Series) -> bool:
+                    if row.get("origin_stop_code") != origin_stop_code or row.get("dest_stop_code") != dest_stop_code:
+                        return False
+                    rsig = row.get("route_signature")
+                    if not isinstance(rsig, str) or "|" not in rsig:
+                        return True
+                    r_prefix, r_chain = rsig.split("|", 1)
+                    if r_prefix != sig_prefix or "-" in r_chain:
+                        return False
+                    return r_chain == "MANUAL" or r_chain in chain_tokens
+
+                manual_mask = df.apply(_is_compatible_manual, axis=1)
+                sig_mask = sig_mask | manual_mask
+
+        sig_df = df[sig_mask] if sig_mask.any() else pd.DataFrame()
 
         if not sig_df.empty:
             df = sig_df
@@ -101,13 +121,12 @@ def compute_departure_advice_from_df(
     # 3. Lọc theo khung giờ phù hợp
     time_window_relaxed = False
     if not df.empty and strict_time_window:
-        ref_times = []
-        for _, row in df.iterrows():
-            ts = row.get("target_arrival_at") or row.get("ended_at") or row.get("started_at") or row.get("created_at")
-            if isinstance(ts, str):
-                ts = datetime.fromisoformat(ts)
-            ts = to_vn_tz(ts) if isinstance(ts, datetime) else None
-            ref_times.append(classify_time_window(ts) if ts else None)
+        ref_times = [
+            classify_time_window(ts)
+            if (ts := first_valid_vn_dt(row, "target_arrival_at", "ended_at", "started_at", "created_at"))
+            else None
+            for _, row in df.iterrows()
+        ]
         df = df.copy()
         df["_time_window"] = ref_times
         window_df = df[df["_time_window"] == target_window]
@@ -158,10 +177,7 @@ def compute_departure_advice_from_df(
         sort_col = "started_at" if "started_at" in df.columns else "id"
         df_sorted = df.sort_values(sort_col, na_position="last") if sort_col in df.columns else df
         for idx_obs, (_, row) in enumerate(df_sorted.iterrows(), start=1):
-            ts = row.get("started_at") or row.get("ended_at") or row.get("created_at")
-            if isinstance(ts, str):
-                ts = datetime.fromisoformat(ts)
-            ts = to_vn_tz(ts) if isinstance(ts, datetime) else None
+            ts = first_valid_vn_dt(row, "started_at", "ended_at", "created_at")
             observations.append(
                 {
                     "index": idx_obs,

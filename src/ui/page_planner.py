@@ -17,7 +17,6 @@ from src.services.route_planner import (
     MODE_LABELS,
     compare_route_options,
     list_routable_stops,
-    load_graph_from_db,
 )
 from src.services.trip_manager import (
     create_planned_trip,
@@ -49,6 +48,14 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
     """Trang Lập hành trình — bố cục một cột ưu tiên điện thoại."""
     st.subheader("🧭 Lập hành trình — Đi học đúng giờ")
 
+    planner_flash = st.session_state.pop("planner_flash", None)
+    if planner_flash:
+        lvl, msg = planner_flash
+        if lvl == "success":
+            st.success(msg)
+        else:
+            st.info(msg)
+
     stops_list = list_routable_stops(engine)
     if not stops_list:
         st.warning("Chưa có dữ liệu mạng lưới trong cơ sở dữ liệu. Hãy chạy lệnh nhập dữ liệu M03 trước.")
@@ -67,6 +74,7 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
     default_dest = "M1-01" if "M1-01" in stop_codes else stop_codes[-1]
     default_arrival = time(7, 30)
     default_payment = "cashless"
+    default_criterion = "time"
 
     if saved_list:
         fav_options = {"— Tự chọn trạm —": None}
@@ -82,6 +90,7 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 default_dest = picked_fav["dest_stop_code"]
             default_arrival = _parse_hhmm(picked_fav.get("default_arrival_time"))
             default_payment = picked_fav.get("payment_method") or "cashless"
+            default_criterion = picked_fav.get("preferred_criterion") or "time"
 
     # 2. Form chọn điểm đi, điểm đến, ngày/giờ cần có mặt, chế độ
     fav_scope = str(saved_route_id or "custom")
@@ -180,9 +189,15 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
         selected_opt = options[0]
         st.caption(f"Phương án tối ưu ({selected_opt['merged_label']} · thuật toán {selected_opt['algorithm'].upper()})")
     else:
+        default_opt_idx = next(
+            (i for i, opt in enumerate(options) if default_criterion in opt["criteria"]),
+            0,
+        )
         opt_idx = st.radio(
             "So sánh phương án tối ưu",
             options=list(range(len(options))),
+            index=default_opt_idx,
+            key=f"planner_opt_{fav_scope}_{origin_code}_{dest_code}",
             format_func=lambda i: (
                 f"{options[i]['merged_label']} — "
                 f"{options[i]['minutes']:.1f} phút | "
@@ -257,14 +272,26 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 saved_route_id=saved_route_id,
                 notes=f"Lưu từ Lập hành trình ({selected_opt['merged_label']})",
                 data_source="real",
+                deduplicate=True,
             )
-            st.success(
-                f"Đã lưu chuyến #{created_trip['id']} vào Chuyến của tôi! "
-                "Vào mục 'Chuyến của tôi' để bấm Bắt đầu chuyến khi xuất phát."
-            )
+            if created_trip.get("already_existed"):
+                st.info(
+                    f"Chuyến dự kiến #{created_trip['id']} đã được lưu trước đó — "
+                    "mở tab 'Chuyến của tôi' để bấm Bắt đầu chuyến."
+                )
+            else:
+                st.success(
+                    f"Đã lưu chuyến #{created_trip['id']} vào Chuyến của tôi! "
+                    "Vào mục 'Chuyến của tôi' để bấm Bắt đầu chuyến khi xuất phát."
+                )
     with btn_col2:
         with st.popover("⭐ Lưu hành trình quen thuộc", width="stretch"):
-            fav_label = st.text_input("Đặt tên (vd: Nhà → Trường)", value="Nhà → Trường")
+            default_fav_label = f"{result['start_name']} → {result['goal_name']}"
+            fav_label = st.text_input(
+                "Đặt tên (vd: Nhà → Trường)",
+                value=default_fav_label,
+                key=f"fav_label_input_{origin_code}_{dest_code}",
+            )
             if st.button("Xác nhận lưu", key="btn_save_fav_confirm", width="stretch"):
                 try:
                     save_favorite_route(
@@ -278,7 +305,11 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
                         default_arrival_time=target_time.strftime("%H:%M"),
                         route_signature=selected_opt["route_signature"],
                     )
-                    st.success(f"Đã lưu hành trình '{fav_label}'!")
+                    st.session_state["planner_flash"] = (
+                        "success",
+                        f"Đã lưu hành trình quen thuộc '{fav_label}'!",
+                    )
+                    st.rerun()
                 except ValueError as exc:
                     st.error(str(exc))
 
@@ -312,6 +343,5 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
         "🔵 Metro số 1 · 🟢 Xe buýt · 🟠 Đi bộ. Nét liền theo hình học OpenStreetMap. "
         "Nét đứt nối trạm để minh họa khi chưa khớp đường chạy hoặc lối đi bộ."
     )
-    graph_data = load_graph_from_db(engine, payment_method=payment_method)
-    fmap = build_route_map(selected_opt, stop_map=graph_data["stop_map"])
+    fmap = build_route_map(selected_opt, stop_map=result["stop_map"])
     st_folium(fmap, width=None, height=360, returned_objects=[])

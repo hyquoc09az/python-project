@@ -11,6 +11,7 @@ from src.etl.clean_and_load import clean_metro_stations
 from src.services.osm_network import OSM_LICENSE_URL, load_osm_routes
 from src.services.route_planner import lookup_network_routes, lookup_route_stop_sequence
 from src.ui.map_view import build_network_map
+from src.ui.searchable_select import searchable_select
 
 
 def render_lookup_page(engine: Engine) -> None:
@@ -35,7 +36,13 @@ def _render_osm_lookup() -> None:
     if mode == "bus":
         ordered_codes = sorted(route_codes)
         default_index = ordered_codes.index("153") if "153" in route_codes else 0
-        code = st.selectbox("Mã tuyến buýt", ordered_codes, index=default_index)
+        code = searchable_select(
+            "Mã tuyến buýt",
+            ordered_codes,
+            index=default_index,
+            key="lookup_osm_bus_code",
+            search_placeholder="Tìm nhanh mã tuyến (vd: 153, 01, 52)...",
+        )
         variants = [route for route in routes if route["ref"] == code]
     else:
         variants = routes
@@ -91,7 +98,12 @@ def _render_database_lookup(engine: Engine) -> None:
         )
 
     st.markdown("#### Thứ tự trạm theo tuyến và chiều")
-    seq_routes = ["Tất cả", "M1", "153", "154", "155", "156V"]
+    all_seq_rows = lookup_route_stop_sequence(engine=engine)
+    db_seq_codes = sorted({r["route_code"] for r in all_seq_rows})
+    if "M1" in db_seq_codes:
+        db_seq_codes.remove("M1")
+        db_seq_codes.insert(0, "M1")
+    seq_routes = ["Tất cả"] + db_seq_codes
     c1, c2 = st.columns(2)
     with c1:
         selected_route = st.selectbox("Chọn tuyến", seq_routes)

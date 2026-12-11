@@ -1,6 +1,6 @@
 """Gói kết nối và định nghĩa schema cơ sở dữ liệu (M02)."""
 
-from .connection import DEFAULT_TZ, get_database_url, get_engine, init_db, now_vn, to_vn_tz
+from .connection import DEFAULT_TZ, first_valid_vn_dt, get_database_url, get_engine, init_db, now_vn, to_vn_tz
 from .schema import (
     fares,
     metadata,
@@ -21,6 +21,7 @@ __all__ = [
     "init_db",
     "now_vn",
     "to_vn_tz",
+    "first_valid_vn_dt",
     "metadata",
     "routes",
     "stops",
