@@ -50,6 +50,7 @@ def compute_departure_advice_from_df(
     min_samples_normal: int = MIN_SAMPLES_NORMAL,
     min_samples_exam: int = MIN_SAMPLES_EXAM,
     strict_time_window: bool = True,
+    relax_time_window_if_empty: bool = False,
 ) -> dict[str, Any]:
     """
     Tính gợi ý giờ xuất phát từ DataFrame các chuyến đã hoàn tất bằng Pandas.
@@ -120,22 +121,25 @@ def compute_departure_advice_from_df(
 
     # 3. Lọc theo khung giờ phù hợp
     time_window_relaxed = False
-    if not df.empty and strict_time_window:
-        ref_times = [
-            classify_time_window(ts)
-            if (ts := first_valid_vn_dt(row, "target_arrival_at", "ended_at", "started_at", "created_at"))
-            else None
-            for _, row in df.iterrows()
-        ]
-        df = df.copy()
-        df["_time_window"] = ref_times
-        window_df = df[df["_time_window"] == target_window]
-        if len(window_df) >= threshold or len(window_df) > 0:
-            df = window_df
+    if not df.empty:
+        if strict_time_window:
+            ref_times = [
+                classify_time_window(ts)
+                if (ts := first_valid_vn_dt(row, "target_arrival_at", "ended_at", "started_at", "created_at"))
+                else None
+                for _, row in df.iterrows()
+            ]
+            df = df.copy()
+            df["_time_window"] = ref_times
+            window_df = df[df["_time_window"] == target_window]
+            if len(window_df) > 0:
+                df = window_df
+            elif relax_time_window_if_empty:
+                time_window_relaxed = True
+            else:
+                df = window_df
         else:
-            # Nếu không có mẫu trong đúng khung giờ thì giữ kết quả rỗng khi strict, ghi chú rõ
-            df = window_df
-            time_window_relaxed = False
+            time_window_relaxed = True
 
     sample_count = int(len(df))
     median_minutes: float | None = None
@@ -153,9 +157,10 @@ def compute_departure_advice_from_df(
         chosen_minutes = p90_minutes if travel_mode == "exam" else median_minutes
         assert chosen_minutes is not None
         metric_name = "Phân vị 90 (P90)" if travel_mode == "exam" else "Trung vị (P50)"
+        window_desc = "mọi khung giờ" if time_window_relaxed else TIME_WINDOW_LABELS[target_window]
         basis_label = (
             f"Dựa trên {sample_count} chuyến lịch sử tương tự "
-            f"({TIME_WINDOW_LABELS[target_window]}, {'Ngày thường' if target_day_type == 'weekday' else 'Cuối tuần'})"
+            f"({window_desc}, {'Ngày thường' if target_day_type == 'weekday' else 'Cuối tuần'})"
         )
     else:
         used_fallback = True

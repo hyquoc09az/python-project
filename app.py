@@ -73,7 +73,7 @@ def main() -> None:
         )
     with top2:
         if st.button("Đăng xuất", width="stretch"):
-            st.session_state.pop("auth_user_id", None)
+            st.session_state.clear()
             st.rerun()
 
     if active_trip is not None:

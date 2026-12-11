@@ -475,6 +475,36 @@ class AllModulesTests(unittest.TestCase):
         listed_m1 = list_trips(self.engine, huy["id"], route_code="M1", include_legs=False, limit=5)
         self.assertEqual(len(listed_m1), 5)
 
+        # 5. Kiểm tra nới lỏng khung giờ khi relax_time_window_if_empty=True
+        noon = datetime(2026, 11, 25, 12, 0, tzinfo=DEFAULT_TZ)
+        df_huy = load_user_trips_df(self.engine, huy["id"])
+        adv_strict = compute_departure_advice_from_df(
+            df_huy,
+            noon,
+            opt["minutes"],
+            route_signature=opt["route_signature"],
+            origin_stop_code="B153_BINH_AN_DI",
+            dest_stop_code="M1-01",
+            strict_time_window=True,
+            relax_time_window_if_empty=False,
+        )
+        self.assertEqual(adv_strict["sample_count"], 0)
+        self.assertFalse(adv_strict["time_window_relaxed"])
+
+        adv_relaxed = compute_departure_advice_from_df(
+            df_huy,
+            noon,
+            opt["minutes"],
+            route_signature=opt["route_signature"],
+            origin_stop_code="B153_BINH_AN_DI",
+            dest_stop_code="M1-01",
+            strict_time_window=True,
+            relax_time_window_if_empty=True,
+        )
+        self.assertEqual(adv_relaxed["sample_count"], 12)
+        self.assertTrue(adv_relaxed["time_window_relaxed"])
+        self.assertIn("mọi khung giờ", adv_relaxed["basis_label"])
+
 
 if __name__ == "__main__":
     unittest.main()

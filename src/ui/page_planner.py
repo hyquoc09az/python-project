@@ -70,6 +70,7 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
     # 1. Chọn nhanh từ Hành trình quen thuộc (saved_routes)
     saved_list = list_saved_routes(engine, current_user["id"])
     saved_route_id: int | None = None
+    picked_fav: dict[str, Any] | None = None
     default_origin = "B153_BINH_AN_DI" if "B153_BINH_AN_DI" in stop_codes else stop_codes[0]
     default_dest = "M1-01" if "M1-01" in stop_codes else stop_codes[-1]
     default_arrival = time(7, 30)
@@ -257,6 +258,11 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
     btn_col1, btn_col2 = st.columns(2)
     with btn_col1:
         if st.button("💾 Lưu chuyến dự kiến", type="primary", width="stretch"):
+            matches_saved = (
+                picked_fav is not None
+                and origin_code == picked_fav.get("origin_stop_code")
+                and dest_code == picked_fav.get("dest_stop_code")
+            )
             created_trip = create_planned_trip(
                 engine=engine,
                 user_id=current_user["id"],
@@ -269,7 +275,7 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 day_type=classify_day_type(target_dt),
                 target_arrival_at=target_dt,
                 recommended_departure_at=advice["recommended_departure_at"],
-                saved_route_id=saved_route_id,
+                saved_route_id=saved_route_id if matches_saved else None,
                 notes=f"Lưu từ Lập hành trình ({selected_opt['merged_label']})",
                 data_source="real",
                 deduplicate=True,

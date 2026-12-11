@@ -1,0 +1,151 @@
+"""Kiểm thử giao diện Streamlit (AppTest) cho các luồng chính và thành phần mới."""
+
+from __future__ import annotations
+
+import gc
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+import streamlit as st
+from streamlit.testing.v1 import AppTest
+
+from scripts.setup_demo import seed_demo_data
+from src.db import get_engine
+from src.services.auth import authenticate_user
+from src.services.trip_manager import list_trips
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+
+
+class AppUITests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._prev_db_url = os.environ.get("DATABASE_URL")
+        cls._tmp_dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        db_path = (Path(cls._tmp_dir.name) / "ui_test.db").as_posix()
+        os.environ["DATABASE_URL"] = f"sqlite:///{db_path}"
+        st.cache_resource.clear()
+        cls.engine = get_engine()
+        seed_demo_data(cls.engine)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.engine.dispose()
+        try:
+            import app as app_module
+
+            app_module._bootstrap_engine().dispose()
+        except Exception:
+            pass
+        st.cache_resource.clear()
+        gc.collect()
+        if cls._prev_db_url is None:
+            os.environ.pop("DATABASE_URL", None)
+        else:
+            os.environ["DATABASE_URL"] = cls._prev_db_url
+        cls._tmp_dir.cleanup()
+
+    def _login(self, username: str, password: str) -> AppTest:
+        at = AppTest.from_file(str(ROOT_DIR / "app.py"), default_timeout=20)
+        at.run()
+        self.assertEqual(len(at.exception), 0, at.exception)
+        at.text_input[0].set_value(username)
+        at.text_input[1].set_value(password)
+        at.button[0].click().run()
+        self.assertEqual(len(at.exception), 0, at.exception)
+        return at
+
+    def test_ui_login_logout_clears_session_state(self) -> None:
+        at = self._login("huy", "huy123")
+        at.session_state["stale_user_key"] = "huy_data"
+
+        logout_btn = [b for b in at.button if b.label == "Đăng xuất"][0]
+        logout_btn.click().run()
+        self.assertEqual(len(at.exception), 0, at.exception)
+        self.assertNotIn("auth_user_id", at.session_state)
+        self.assertNotIn("stale_user_key", at.session_state)
+
+        # Đăng nhập lại bằng tài khoản hoang trên cùng phiên
+        at.text_input[0].set_value("hoang")
+        at.text_input[1].set_value("hoang123")
+        at.button[0].click().run()
+        self.assertEqual(len(at.exception), 0, at.exception)
+        self.assertTrue(any("hoang" in c.value for c in at.caption))
+
+    def test_ui_planner_modes_dedup_and_saved_route_guard(self) -> None:
+        at = self._login("huy", "huy123")
+        huy = authenticate_user(self.engine, "huy", "huy123")
+        assert huy is not None
+
+        self.assertTrue(any("06:56" in m.value for m in at.markdown))
+        mode_radio = [r for r in at.radio if r.label == "Chế độ gợi ý giờ xuất phát"][0]
+        mode_radio.set_value("exam").run()
+        self.assertEqual(len(at.exception), 0, at.exception)
+        self.assertTrue(any("06:45" in m.value for m in at.markdown))
+
+        # Bấm Lưu chuyến dự kiến 2 lần -> lần 2 báo trùng và không tạo thêm dòng mới
+        planned_before = len(list_trips(self.engine, huy["id"], status="planned"))
+        save_btn = [b for b in at.button if b.label == "💾 Lưu chuyến dự kiến"][0]
+        save_btn.click().run()
+        self.assertEqual(len(at.exception), 0, at.exception)
+        self.assertEqual(len(at.success), 1)
+        planned_after_first = len(list_trips(self.engine, huy["id"], status="planned"))
+        self.assertEqual(planned_after_first, planned_before + 1)
+
+        save_btn = [b for b in at.button if b.label == "💾 Lưu chuyến dự kiến"][0]
+        save_btn.click().run()
+        self.assertEqual(len(at.exception), 0, at.exception)
+        self.assertTrue(any("đã được lưu trước đó" in info.value for info in at.info))
+        self.assertEqual(len(list_trips(self.engine, huy["id"], status="planned")), planned_after_first)
+
+        # Đổi trạm khác với hành trình quen thuộc đang chọn -> saved_route_id phải là None
+        fav_box = [s for s in at.selectbox if s.label == "Hành trình quen thuộc"][0]
+        fav_keys = [k for k in fav_box.options if "Nhà → Trường" in k]
+        self.assertTrue(fav_keys)
+        fav_box.set_value(fav_keys[0]).run()
+        for key in list(at.session_state.keys()):
+            if str(key).startswith("planner_dest_") and str(key) != "planner_dest_custom":
+                at.session_state[key] = {"value": "M1-02"}
+        at.run()
+        save_btn = [b for b in at.button if b.label == "💾 Lưu chuyến dự kiến"][0]
+        save_btn.click().run()
+        self.assertEqual(len(at.exception), 0, at.exception)
+        newest_planned = list_trips(self.engine, huy["id"], status="planned", limit=1)[0]
+        self.assertEqual(newest_planned["dest_stop_code"], "M1-02")
+        self.assertIsNone(newest_planned["saved_route_id"])
+
+    def test_ui_my_trips_manual_planned_flash_and_scroll(self) -> None:
+        at = self._login("hoang", "hoang123")
+        at.radio[0].set_value("my_trips").run()
+        self.assertEqual(len(at.exception), 0, at.exception)
+
+        num_inputs_completed = len(at.number_input)
+        status_radio = [r for r in at.radio if r.label == "Trạng thái chuyến"][0]
+        status_radio.set_value("planned").run()
+        self.assertEqual(len(at.exception), 0, at.exception)
+        self.assertEqual(num_inputs_completed - len(at.number_input), 2)
+
+        save_manual = [b for b in at.button if b.label == "💾 Lưu chuyến thủ công"][0]
+        save_manual.click().run()
+        self.assertEqual(len(at.exception), 0, at.exception)
+        self.assertTrue(any("Đã tạo chuyến dự kiến" in s.value for s in at.success))
+        self.assertGreaterEqual(len(at.get("iframe")), 1)
+
+    def test_ui_dashboard_and_lookup_render(self) -> None:
+        at = self._login("huy", "huy123")
+
+        at.radio[0].set_value("dashboard").run()
+        self.assertEqual(len(at.exception), 0, at.exception)
+        self.assertGreaterEqual(len(at.metric), 4)
+
+        at.radio[0].set_value("lookup").run()
+        self.assertEqual(len(at.exception), 0, at.exception)
+        labels = [s.label for s in at.selectbox]
+        self.assertIn("Chiều hoặc biến thể", labels)
+        self.assertIn("Chọn tuyến", labels)
+
+
+if __name__ == "__main__":
+    unittest.main()
