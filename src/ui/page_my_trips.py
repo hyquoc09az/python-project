@@ -6,6 +6,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 
 import streamlit as st
+import streamlit.components.v1 as components
 from sqlalchemy import Engine
 
 from src.db import DEFAULT_TZ, now_vn, to_vn_tz
@@ -30,10 +31,73 @@ def _fmt_dt(dt: datetime | None) -> str:
     return local.strftime("%d/%m/%Y %H:%M") if local else "—"
 
 
+def _set_flash(level: str, message: str) -> None:
+    seq = int(st.session_state.get("my_trips_flash_seq", 0)) + 1
+    st.session_state["my_trips_flash_seq"] = seq
+    st.session_state["my_trips_flash"] = (level, message, seq)
+
+
+def _scroll_to_top(seq: int) -> None:
+    """Cuộn mượt về đầu trang sau khi rerun để người dùng thấy ngay thông báo."""
+    scroll_html = f"""
+        <script>
+        // scroll-seq-{seq}
+        (function () {{
+            function scrollTopNow() {{
+                try {{
+                    var p = window.parent;
+                    var doc = p.document;
+                    var selectors = [
+                        '[data-testid="stAppViewContainer"]',
+                        '[data-testid="stMain"]',
+                        'section.main'
+                    ];
+                    selectors.forEach(function (sel) {{
+                        var el = doc.querySelector(sel);
+                        if (!el) return;
+                        if (typeof el.scrollTo === "function") {{
+                            el.scrollTo({{ top: 0, behavior: "smooth" }});
+                        }} else {{
+                            el.scrollTop = 0;
+                        }}
+                    }});
+                    if (typeof p.scrollTo === "function") {{
+                        p.scrollTo({{ top: 0, behavior: "smooth" }});
+                    }}
+                    if (doc.documentElement) {{
+                        doc.documentElement.scrollTop = 0;
+                    }}
+                }} catch (e) {{}}
+            }}
+            setTimeout(scrollTopNow, 60);
+        }})();
+        </script>
+        """
+    if hasattr(st, "iframe"):
+        st.iframe(scroll_html, height=1)
+    else:
+        components.html(scroll_html, height=0)
+
+
+def _render_flash() -> None:
+    flash = st.session_state.pop("my_trips_flash", None)
+    if not flash:
+        return
+    level, message, seq = flash
+    if level == "success":
+        st.success(message)
+    elif level == "warning":
+        st.warning(message)
+    else:
+        st.info(message)
+    _scroll_to_top(seq)
+
+
 def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
     """Trang Chuyến của tôi — đặt Bắt đầu chuyến / Đã đến nơi ngay đầu màn hình."""
     user_id = int(current_user["id"])
     st.subheader("🚌 Chuyến của tôi")
+    _render_flash()
 
     # 1. KHỐI HÀNH ĐỘNG NHANH Ở ĐẦU MÀN HÌNH (mobile-first)
     active_trip = get_active_trip(engine, user_id)
@@ -85,11 +149,12 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                     notes=note_input,
                 )
                 if changed:
-                    st.success(
-                        f"Đã hoàn tất chuyến #{updated['id']}! Thời lượng thực tế: {updated['actual_minutes']:.1f} phút."
+                    _set_flash(
+                        "success",
+                        f"Đã hoàn tất chuyến #{updated['id']}! Thời lượng thực tế: {updated['actual_minutes']:.1f} phút.",
                     )
                 else:
-                    st.info("Chuyến đã được chốt trước đó — mốc kết thúc được giữ nguyên.")
+                    _set_flash("info", "Chuyến đã được chốt trước đó — mốc kết thúc được giữ nguyên.")
                 st.rerun()
 
     elif planned_trips:
@@ -110,9 +175,9 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
         if st.button("▶️ Bắt đầu chuyến ngay", type="primary", width="stretch"):
             started, changed = start_trip(engine, user_id, next_trip["id"])
             if changed:
-                st.success(f"Đã ghi nhận bắt đầu chuyến #{started['id']} lúc {_fmt_dt(started['started_at'])}!")
+                _set_flash("success", f"Đã ghi nhận bắt đầu chuyến #{started['id']} lúc {_fmt_dt(started['started_at'])}!")
             else:
-                st.info("Chuyến này đã đang đi — mốc bắt đầu được giữ nguyên.")
+                _set_flash("info", "Chuyến này đã đang đi — mốc bắt đầu được giữ nguyên.")
             st.rerun()
 
     # 2. CÁC TAB: LỊCH SỬ & LỌC | THÊM THỦ CÔNG | HÀNH TRÌNH ĐÃ LƯU
@@ -196,12 +261,23 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 if t["status"] == "planned":
                     with act1:
                         if st.button("▶️ Bắt đầu chuyến", key=f"start_{t['id']}", width="stretch"):
-                            start_trip(engine, user_id, t["id"])
+                            started, changed = start_trip(engine, user_id, t["id"])
+                            if changed:
+                                _set_flash("success", f"Đã bắt đầu chuyến #{started['id']}!")
+                            else:
+                                _set_flash("info", "Chuyến này đã đang đi — mốc bắt đầu được giữ nguyên.")
                             st.rerun()
                 elif t["status"] == "in_progress":
                     with act1:
                         if st.button("✅ Đã đến nơi", key=f"done_{t['id']}", type="primary", width="stretch"):
-                            complete_trip(engine, user_id, t["id"])
+                            updated, changed = complete_trip(engine, user_id, t["id"])
+                            if changed:
+                                _set_flash(
+                                    "success",
+                                    f"Đã hoàn tất chuyến #{updated['id']} ({updated['actual_minutes']:.1f} phút).",
+                                )
+                            else:
+                                _set_flash("info", "Chuyến đã được chốt trước đó — mốc kết thúc được giữ nguyên.")
                             st.rerun()
 
                 # Form chỉnh sửa tiền thực trả, phút chờ và ghi chú
@@ -255,11 +331,11 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                             actual_minutes=float(new_actual) if (t["status"] == "completed" or new_actual > 0) else t["actual_minutes"],
                             notes=new_note,
                         )
-                        st.success("Đã cập nhật chuyến đi.")
+                        _set_flash("success", f"Đã cập nhật chuyến #{t['id']}.")
                         st.rerun()
                     if del_btn:
                         delete_trip(engine, user_id, t["id"])
-                        st.warning(f"Đã xóa chuyến #{t['id']} cùng các chặng liên quan.")
+                        _set_flash("warning", f"Đã xóa chuyến #{t['id']} cùng các chặng liên quan.")
                         st.rerun()
 
     with tab_manual:
@@ -270,6 +346,16 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
             stop_opts[f"{s['stop_name']} ({s['stop_code']})"] = s
 
         with st.form("manual_trip_form", clear_on_submit=True):
+            manual_status = st.radio(
+                "Trạng thái chuyến",
+                options=["completed", "planned"],
+                format_func=lambda s: (
+                    "✅ Đã đến (nhập bù nhật ký đã đi)"
+                    if s == "completed"
+                    else "🕒 Dự kiến (tạo trước để bấm Bắt đầu sau)"
+                ),
+                horizontal=True,
+            )
             label = st.text_input("Tên hành trình", value="Nhà → Trường")
             c1, c2 = st.columns(2)
             with c1:
@@ -312,30 +398,47 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 d_name = (d_obj["stop_name"] if d_obj else dest_free.strip()) or "Điểm đến"
 
                 s_dt = datetime.combine(trip_date, start_t, tzinfo=DEFAULT_TZ)
-                e_dt = s_dt + timedelta(minutes=float(actual_min))
                 day_type = "weekend" if s_dt.weekday() >= 5 else "weekday"
-
-                created = create_manual_trip(
-                    engine=engine,
-                    user_id=user_id,
-                    route_label=label,
-                    origin_name=o_name,
-                    dest_name=d_name,
-                    primary_route_code=primary_route.strip().upper() or None,
-                    origin_stop_code=o_code,
-                    dest_stop_code=d_code,
-                    status="completed",
-                    day_type=day_type,
-                    started_at=s_dt,
-                    ended_at=e_dt,
-                    planned_minutes=float(planned_min) if planned_min > 0 else None,
-                    actual_minutes=float(actual_min),
-                    wait_minutes=float(wait_min) if wait_min > 0 else None,
-                    actual_fare_vnd=int(manual_fare) if manual_fare_mode == "recorded" else None,
-                    notes=notes.strip() or None,
-                    data_source="real",
-                )
-                st.success(f"Đã lưu chuyến thủ công #{created['id']} ({format_fare_display(created['actual_fare_vnd'])})!")
+                fare_entered = int(manual_fare) if manual_fare_mode == "recorded" else None
+                common_kwargs: dict[str, Any] = {
+                    "engine": engine,
+                    "user_id": user_id,
+                    "route_label": label,
+                    "origin_name": o_name,
+                    "dest_name": d_name,
+                    "primary_route_code": primary_route.strip().upper() or None,
+                    "origin_stop_code": o_code,
+                    "dest_stop_code": d_code,
+                    "status": manual_status,
+                    "day_type": day_type,
+                    "planned_minutes": float(planned_min) if planned_min > 0 else None,
+                    "notes": notes.strip() or None,
+                    "data_source": "real",
+                }
+                if manual_status == "planned":
+                    created = create_manual_trip(
+                        **common_kwargs,
+                        target_arrival_at=s_dt,
+                        planned_fare_vnd=fare_entered,
+                    )
+                    _set_flash(
+                        "success",
+                        f"Đã tạo chuyến dự kiến #{created['id']} ({created['route_label']})! "
+                        "Bạn có thể bấm 'Bắt đầu chuyến ngay' ở đầu trang khi xuất phát.",
+                    )
+                else:
+                    created = create_manual_trip(
+                        **common_kwargs,
+                        started_at=s_dt,
+                        ended_at=s_dt + timedelta(minutes=float(actual_min)),
+                        actual_minutes=float(actual_min),
+                        wait_minutes=float(wait_min) if wait_min > 0 else None,
+                        actual_fare_vnd=fare_entered,
+                    )
+                    _set_flash(
+                        "success",
+                        f"Đã lưu chuyến thủ công #{created['id']} ({format_fare_display(created['actual_fare_vnd'])})!",
+                    )
                 st.rerun()
 
     with tab_saved:
@@ -354,5 +457,6 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
             with c_right:
                 if st.button("🗑️", key=f"del_sr_{sr['id']}", help="Xóa hành trình quen thuộc"):
                     delete_saved_route(engine, user_id, sr["id"])
+                    _set_flash("warning", f"Đã xóa hành trình quen thuộc '{sr['label']}'.")
                     st.rerun()
             st.divider()
