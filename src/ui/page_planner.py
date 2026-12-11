@@ -27,6 +27,7 @@ from src.services.trip_manager import (
 )
 from src.ui.explain_chart import build_departure_explanation_figure
 from src.ui.map_view import build_route_map
+from src.ui.searchable_select import searchable_select
 
 
 @st.cache_resource
@@ -83,17 +84,20 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
             default_payment = picked_fav.get("payment_method") or "cashless"
 
     # 2. Form chọn điểm đi, điểm đến, ngày/giờ cần có mặt, chế độ
-    origin_code = st.selectbox(
+    fav_scope = str(saved_route_id or "custom")
+    origin_code = searchable_select(
         "Điểm đi",
         options=stop_codes,
         index=stop_codes.index(default_origin),
         format_func=lambda c: stop_labels[c],
+        key=f"planner_origin_{fav_scope}",
     )
-    dest_code = st.selectbox(
+    dest_code = searchable_select(
         "Điểm đến",
         options=stop_codes,
         index=stop_codes.index(default_dest),
         format_func=lambda c: stop_labels[c],
+        key=f"planner_dest_{fav_scope}",
     )
 
     col_d, col_t = st.columns(2)

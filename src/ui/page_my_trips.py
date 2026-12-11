@@ -11,6 +11,7 @@ from sqlalchemy import Engine
 
 from src.db import DEFAULT_TZ, now_vn, to_vn_tz
 from src.services.route_planner import list_routable_stops, lookup_network_routes
+from src.ui.searchable_select import searchable_select
 from src.services.trip_manager import (
     STATUS_LABELS,
     complete_trip,
@@ -345,6 +346,7 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
         for s in stops_list:
             stop_opts[f"{s['stop_name']} ({s['stop_code']})"] = s
 
+        manual_form_gen = int(st.session_state.get("manual_form_gen", 0))
         with st.form("manual_trip_form", clear_on_submit=True):
             manual_status = st.radio(
                 "Trạng thái chuyến",
@@ -359,10 +361,18 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
             label = st.text_input("Tên hành trình", value="Nhà → Trường")
             c1, c2 = st.columns(2)
             with c1:
-                pick_origin = st.selectbox("Chọn điểm đi (tuỳ chọn)", list(stop_opts.keys()))
+                pick_origin = searchable_select(
+                    "Chọn điểm đi (tuỳ chọn)",
+                    list(stop_opts.keys()),
+                    key=f"manual_origin_{manual_form_gen}",
+                )
                 origin_free = st.text_input("Hoặc nhập điểm đi tự do", placeholder="vd: KTX Khu A")
             with c2:
-                pick_dest = st.selectbox("Chọn điểm đến (tuỳ chọn)", list(stop_opts.keys()))
+                pick_dest = searchable_select(
+                    "Chọn điểm đến (tuỳ chọn)",
+                    list(stop_opts.keys()),
+                    key=f"manual_dest_{manual_form_gen}",
+                )
                 dest_free = st.text_input("Hoặc nhập điểm đến tự do", placeholder="vd: Đại học Sư phạm")
 
             c3, c4 = st.columns(2)
@@ -439,6 +449,7 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                         "success",
                         f"Đã lưu chuyến thủ công #{created['id']} ({format_fare_display(created['actual_fare_vnd'])})!",
                     )
+                st.session_state["manual_form_gen"] = manual_form_gen + 1
                 st.rerun()
 
     with tab_saved:
