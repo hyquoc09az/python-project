@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Engine, and_, delete, desc, select, update
+from sqlalchemy import Engine, and_, asc, delete, desc, func, select, update
 
 from src.db import now_vn, saved_routes, stops, to_vn_tz, trip_legs, trips
 
@@ -16,6 +16,37 @@ STATUS_LABELS: dict[str, str] = {
     "in_progress": "Đang đi",
     "completed": "Đã đến",
 }
+
+
+def is_planned_trip_overdue(
+    trip: dict[str, Any],
+    reference_dt: datetime | None = None,
+    grace_minutes: int = 30,
+) -> bool:
+    """Kiểm tra chuyến dự kiến đã quá giờ dự kiến hay chưa (mặc định trễ quá 30 phút)."""
+    if trip.get("status") != "planned":
+        return False
+    sched = to_vn_tz(trip.get("target_arrival_at") or trip.get("recommended_departure_at"))
+    if sched is None:
+        return False
+    ref = to_vn_tz(reference_dt) or now_vn()
+    return (sched + timedelta(minutes=grace_minutes)) < ref
+
+
+def split_planned_trips(
+    planned_trips: list[dict[str, Any]],
+    reference_dt: datetime | None = None,
+    grace_minutes: int = 30,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Tách danh sách chuyến dự kiến thành (sắp tới còn hạn, đã quá hạn)."""
+    upcoming: list[dict[str, Any]] = []
+    overdue: list[dict[str, Any]] = []
+    for t in planned_trips:
+        if is_planned_trip_overdue(t, reference_dt=reference_dt, grace_minutes=grace_minutes):
+            overdue.append(t)
+        else:
+            upcoming.append(t)
+    return upcoming, overdue
 
 
 def format_fare_display(fare_vnd: int | None) -> str:
@@ -194,9 +225,9 @@ def create_planned_trip(
     engine: Engine,
     user_id: int,
     option: dict[str, Any],
-    origin_stop_code: str,
+    origin_stop_code: str | None,
     origin_name: str,
-    dest_stop_code: str,
+    dest_stop_code: str | None,
     dest_name: str,
     route_label: str | None = None,
     travel_mode: str = "normal",
@@ -306,6 +337,11 @@ def create_manual_trip(
     """Thêm chuyến thủ công (có thể lưu vé 0 đồng hoặc để trống chưa ghi tiền)."""
     if status not in ("planned", "in_progress", "completed"):
         raise ValueError("Trạng thái chuyến không hợp lệ.")
+    if status == "planned":
+        if actual_fare_vnd is not None:
+            raise ValueError("Chuyến dự kiến chưa thực hiện không được ghi nhận tiền thực trả.")
+        if actual_minutes is not None or wait_minutes is not None:
+            raise ValueError("Chuyến dự kiến chưa thực hiện không được ghi nhận thời lượng hoặc phút chờ thực tế.")
     if actual_fare_vnd is not None and int(actual_fare_vnd) < 0:
         raise ValueError("Tiền vé thực trả không được âm.")
     if actual_minutes is not None and float(actual_minutes) < 0:
@@ -396,32 +432,60 @@ def list_trips(
     include_legs: bool = True,
     limit: int = 200,
 ) -> list[dict[str, Any]]:
-    """Lọc danh sách chuyến đi của riêng user_id theo trạng thái, tuyến, ngày và từ khóa."""
+    """Lọc danh sách chuyến đi của riêng user_id theo trạng thái, tuyến, ngày và từ khóa (tránh N+1 SQL)."""
     conditions = [trips.c.user_id == user_id]
     if status and status != "all":
         conditions.append(trips.c.status == status)
     if data_source and data_source != "all":
         conditions.append(trips.c.data_source == data_source)
 
+    if status == "planned":
+        order_clauses = (
+            asc(func.coalesce(trips.c.target_arrival_at, trips.c.recommended_departure_at, trips.c.created_at)),
+            desc(trips.c.id),
+        )
+    else:
+        order_clauses = (desc(trips.c.created_at), desc(trips.c.id))
+
     with engine.connect() as conn:
         rows = conn.execute(
             select(trips)
             .where(and_(*conditions))
-            .order_by(desc(trips.c.created_at), desc(trips.c.id))
+            .order_by(*order_clauses)
         ).mappings().all()
+
+        if not rows:
+            return []
+
+        # Batch-load toàn bộ trip_legs trong 1 truy vấn SQL duy nhất (khắc phục lỗi N+1)
+        trip_ids = [int(r["id"]) for r in rows]
+        legs_by_trip: dict[int, list[dict[str, Any]]] = {tid: [] for tid in trip_ids}
+        if include_legs:
+            leg_rows = conn.execute(
+                select(trip_legs)
+                .where(trip_legs.c.trip_id.in_(trip_ids))
+                .order_by(trip_legs.c.trip_id, trip_legs.c.leg_order)
+            ).mappings().all()
+            for leg in leg_rows:
+                legs_by_trip[int(leg["trip_id"])].append(dict(leg))
+        elif route_code and route_code != "all":
+            leg_rows = conn.execute(
+                select(trip_legs.c.trip_id, trip_legs.c.route_code).where(
+                    trip_legs.c.trip_id.in_(trip_ids)
+                )
+            ).all()
+            for tid, rcode in leg_rows:
+                if rcode:
+                    legs_by_trip[int(tid)].append({"route_code": rcode})
 
         results: list[dict[str, Any]] = []
         for r in rows:
             item = dict(r)
-            if include_legs:
-                item = _attach_legs(conn, item)
-            else:
-                leg_codes_rows = conn.execute(
-                    select(trip_legs.c.route_code).where(trip_legs.c.trip_id == item["id"])
-                ).scalars().all()
-                item["legs"] = [{"route_code": rc} for rc in leg_codes_rows if rc]
-                item["status_label"] = STATUS_LABELS.get(item["status"], item["status"])
-                item["actual_fare_display"] = format_fare_display(item["actual_fare_vnd"])
+            tid = int(item["id"])
+            item_legs = legs_by_trip.get(tid, [])
+            item["status_label"] = STATUS_LABELS.get(item["status"], item["status"])
+            item["is_overdue"] = is_planned_trip_overdue(item)
+            item["actual_fare_display"] = format_fare_display(item["actual_fare_vnd"])
 
             # Lọc theo ngày (ưu tiên started_at -> target_arrival_at -> created_at)
             ref_dt = to_vn_tz(item["started_at"] or item["target_arrival_at"] or item["created_at"])
@@ -433,7 +497,7 @@ def list_trips(
 
             # Lọc theo mã tuyến (trên primary_route_code hoặc trong các chặng)
             if route_code and route_code != "all":
-                leg_codes = {l.get("route_code") for l in item.get("legs", []) if l.get("route_code")}
+                leg_codes = {l.get("route_code") for l in item_legs if l.get("route_code")}
                 if item.get("primary_route_code") != route_code and route_code not in leg_codes:
                     continue
 
@@ -452,8 +516,7 @@ def list_trips(
                 if kw not in haystack:
                     continue
 
-            if not include_legs:
-                item["legs"] = []
+            item["legs"] = item_legs if include_legs else []
             results.append(item)
             if len(results) >= limit:
                 break
@@ -585,14 +648,20 @@ def update_trip(
 
         values: dict[str, Any] = {"updated_at": now_vn()}
         if actual_fare_vnd is not _UNSET:
+            if actual_fare_vnd is not None and row["status"] == "planned":
+                raise ValueError("Chuyến dự kiến chưa thực hiện không được ghi nhận tiền thực trả.")
             if actual_fare_vnd is not None and int(actual_fare_vnd) < 0:
                 raise ValueError("Tiền thực trả không được âm.")
             values["actual_fare_vnd"] = int(actual_fare_vnd) if actual_fare_vnd is not None else None
         if wait_minutes is not _UNSET:
+            if wait_minutes is not None and row["status"] == "planned":
+                raise ValueError("Chuyến dự kiến chưa thực hiện không được ghi nhận số phút chờ thực tế.")
             if wait_minutes is not None and float(wait_minutes) < 0:
                 raise ValueError("Số phút chờ không được âm.")
             values["wait_minutes"] = float(wait_minutes) if wait_minutes is not None else None
         if actual_minutes is not _UNSET:
+            if actual_minutes is not None and row["status"] != "completed":
+                raise ValueError("Chỉ cập nhật thời lượng thực tế cho chuyến đã hoàn tất.")
             if actual_minutes is not None and float(actual_minutes) < 0:
                 raise ValueError("Thời lượng thực tế không được âm.")
             values["actual_minutes"] = float(actual_minutes) if actual_minutes is not None else None
@@ -606,6 +675,62 @@ def update_trip(
         conn.execute(update(trips).where(trips.c.id == trip_id).values(**values))
         updated = dict(conn.execute(select(trips).where(trips.c.id == trip_id)).mappings().one())
         return _attach_legs(conn, updated)
+
+
+def clone_trip_as_planned(
+    engine: Engine,
+    user_id: int,
+    source_trip_id: int,
+) -> dict[str, Any]:
+    """Tạo nhanh một chuyến dự kiến mới từ một chuyến đã lưu ('Đi lại chuyến này')."""
+    source = get_trip(engine, user_id, source_trip_id)
+    if source is None:
+        raise ValueError("Không tìm thấy chuyến gốc để lặp lại.")
+    now = now_vn()
+    planned_min = source.get("planned_minutes")
+    target_dt = (
+        now + timedelta(minutes=float(planned_min))
+        if (planned_min is not None and float(planned_min) > 0)
+        else None
+    )
+    cloned_legs = [
+        {
+            "leg_order": l["leg_order"],
+            "mode": l["mode"],
+            "route_code": l.get("route_code"),
+            "from_stop_code": l.get("from_stop_code"),
+            "from_stop_name": l["from_stop_name"],
+            "to_stop_code": l.get("to_stop_code"),
+            "to_stop_name": l["to_stop_name"],
+            "planned_minutes": l.get("planned_minutes"),
+            "wait_minutes": l.get("wait_minutes"),
+            "planned_fare_vnd": l.get("planned_fare_vnd"),
+            "is_transfer": bool(l.get("is_transfer", False)),
+        }
+        for l in source.get("legs", [])
+    ]
+    return create_manual_trip(
+        engine=engine,
+        user_id=user_id,
+        route_label=source["route_label"],
+        origin_name=source["origin_name"],
+        dest_name=source["dest_name"],
+        primary_route_code=source.get("primary_route_code"),
+        origin_stop_code=source.get("origin_stop_code"),
+        dest_stop_code=source.get("dest_stop_code"),
+        route_signature=source.get("route_signature"),
+        status="planned",
+        travel_mode=source.get("travel_mode") or "normal",
+        day_type="weekend" if now.weekday() >= 5 else "weekday",
+        target_arrival_at=target_dt,
+        recommended_departure_at=now,
+        planned_minutes=planned_min,
+        planned_fare_vnd=source.get("planned_fare_vnd"),
+        planned_transfers=source.get("planned_transfers"),
+        notes=f"Đi lại từ chuyến #{source['id']}",
+        legs=cloned_legs,
+        data_source="real",
+    )
 
 
 def delete_trip(engine: Engine, user_id: int, trip_id: int) -> bool:

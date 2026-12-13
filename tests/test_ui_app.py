@@ -77,8 +77,12 @@ class AppUITests(unittest.TestCase):
         self.assertEqual(len(at.exception), 0, at.exception)
         self.assertTrue(any("hoang" in c.value for c in at.caption))
 
-    def test_ui_planner_modes_dedup_and_saved_route_guard(self) -> None:
+    @patch("src.ui.page_planner.now_vn", return_value=datetime(2026, 12, 14, 6, 0, tzinfo=DEFAULT_TZ))
+    def test_ui_planner_modes_dedup_and_saved_route_guard(self, _now) -> None:
         at = self._login("huy", "huy123")
+        at.segmented_control[0].set_value("Ga và trạm quen thuộc")
+        at.radio(key="planner_clock").set_value("Đến trước").run()
+        self.assertFalse(at.exception, at.exception)
         huy = authenticate_user(self.engine, "huy", "huy123")
         assert huy is not None
 
@@ -136,6 +140,30 @@ class AppUITests(unittest.TestCase):
         self.assertTrue(any("Đã tạo chuyến dự kiến" in s.value for s in at.success))
         self.assertGreaterEqual(len(at.get("iframe")), 1)
 
+    @patch("src.ui.page_planner.now_vn", return_value=datetime(2026, 12, 14, 0, 10, tzinfo=DEFAULT_TZ))
+    def test_closed_at_night(self, _now):
+        at = self._login("hoang", "hoang123")
+        at.segmented_control[0].set_value("Ga và trạm quen thuộc").run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertTrue(any("ngoài khung" in x.value for x in at.markdown))
+        self.assertFalse(any("Lưu chuyến dự kiến" in b.label for b in at.button))
+
+    @patch("src.ui.page_planner.now_vn", return_value=datetime(2026, 12, 14, 8, tzinfo=DEFAULT_TZ))
+    def test_address_walk_and_save(self, _now):
+        at = self._login("hoang", "hoang123")
+        at.text_input[0].set_value("10.7603, 106.6823")
+        at.checkbox[0].set_value(False)
+        next(b for b in at.button if b.label == "Tìm trạm và lộ trình").click().run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertTrue(any(s.label == "Đi bộ tới" for s in at.selectbox))
+        self.assertTrue(any("đường thẳng" in w.value for w in at.warning))
+        at.text_input[1].set_value("10.7706, 106.69738")
+        next(b for b in at.button if b.label == "Tìm trạm và lộ trình").click().run()
+        self.assertFalse(at.exception, at.exception)
+        next(b for b in at.button if "Lưu chuyến dự kiến" in b.label).click().run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertTrue(at.success)
+
     def test_ui_dashboard_and_lookup_render(self) -> None:
         at = self._login("huy", "huy123")
 
@@ -176,6 +204,33 @@ class AppUITests(unittest.TestCase):
         assert hoang is not None
         completed = list_trips(self.engine, hoang["id"], status="completed", limit=1)[0]
         self.assertEqual(completed["wait_minutes"], 0.0)
+
+    @patch("src.ui.page_planner.now_vn", return_value=datetime(2026, 12, 14, 0, 10, tzinfo=DEFAULT_TZ))
+    def test_ui_night_walk_600m_allowed(self, _now) -> None:
+        at = self._login("hoang", "hoang123")
+        at.text_input[0].set_value("10.77060, 106.69738")
+        at.text_input[1].set_value("10.77600, 106.69738")
+        at.checkbox[0].set_value(False)
+        next(b for b in at.button if b.label == "Tìm trạm và lộ trình").click().run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertTrue(any("đi bộ thẳng" in info.value.lower() for info in at.info))
+        self.assertFalse(any("Chưa có trạm đang khai thác" in w.value for w in at.warning))
+
+    def test_ui_adaptive_theme_modes_switching(self) -> None:
+        at = self._login("huy", "huy123")
+        # Chuyển sang Tối Dịu Mắt
+        dark_btn = next(b for b in at.button if b.label == "🌙 Tối Dịu Mắt")
+        dark_btn.click().run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertEqual(at.session_state["ui_theme_mode"], "nightCommuteDark")
+        self.assertTrue(any("#0D1317" in m.value for m in at.markdown))
+
+        # Chuyển sang Chế độ Gọn & Rõ (AAA · 60px touch target)
+        easy_btn = next(b for b in at.button if b.label == "🔆 Gọn & Rõ")
+        easy_btn.click().run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertEqual(at.session_state["ui_theme_mode"], "easyViewHighContrast")
+        self.assertTrue(any("60px" in m.value for m in at.markdown))
 
 
 if __name__ == "__main__":

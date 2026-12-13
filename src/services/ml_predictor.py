@@ -111,3 +111,85 @@ def evaluate_duration_regression(df_completed: pd.DataFrame) -> dict[str, Any]:
             f"(trên {len(test_df)} chuyến ghi nhận về sau)."
         ),
     }
+
+
+def predict_trip_duration(
+    df_completed: pd.DataFrame,
+    route_key: str,
+    departure_dt: Any,
+) -> dict[str, Any]:
+    """
+    Dùng mô hình Ridge Regression huấn luyện trên toàn bộ chuyến hoàn tất của người dùng
+    để dự đoán thời lượng cho chuyến sắp đi và đếm số lần trễ trong 10 chuyến gần nhất.
+    """
+    df = _prepare_ml_dataframe(df_completed)
+    n = len(df)
+
+    # Đếm số chuyến bị trễ trong tối đa 10 chuyến gần nhất (ưu tiên cùng tuyến nếu có >= 3 mẫu)
+    recent_pool = df[df["route_key"] == str(route_key)] if (not df.empty and route_key) else pd.DataFrame()
+    scope_label = "cùng tuyến"
+    if len(recent_pool) < 3:
+        recent_pool = df
+        scope_label = "gần đây"
+    recent = recent_pool.tail(10)
+    recent_total = int(len(recent))
+    late_count = 0
+    if recent_total > 0:
+        for _, row in recent.iterrows():
+            planned = pd.to_numeric(row.get("planned_minutes"), errors="coerce")
+            actual = float(row["actual_minutes"])
+            ended = first_valid_vn_dt(row, "ended_at")
+            target = first_valid_vn_dt(row, "target_arrival_at")
+            rec_dep = first_valid_vn_dt(row, "recommended_departure_at")
+            if target is not None and ended is not None and (rec_dep is None or target > rec_dep):
+                if ended > target:
+                    late_count += 1
+            elif pd.notna(planned) and actual > float(planned) + 3.0:
+                late_count += 1
+
+    if n < MIN_TRIPS_FOR_ML or departure_dt is None:
+        return {
+            "ready": False,
+            "predicted_minutes": None,
+            "sample_count": n,
+            "recent_total": recent_total,
+            "recent_late_count": late_count,
+            "recent_scope": scope_label,
+        }
+
+    features = ["route_key", "departure_hour", "day_of_week", "is_weekend"]
+    preprocessor = ColumnTransformer(
+        transformers=[
+            ("cat", OneHotEncoder(handle_unknown="ignore"), ["route_key"]),
+            ("num", "passthrough", ["departure_hour", "day_of_week", "is_weekend"]),
+        ]
+    )
+    pipeline = Pipeline(
+        steps=[
+            ("prep", preprocessor),
+            ("model", Ridge(alpha=1.0)),
+        ]
+    )
+    pipeline.fit(df[features], df["actual_minutes"])
+
+    dep_hour = departure_dt.hour + departure_dt.minute / 60.0
+    dow = departure_dt.weekday()
+    x_pred = pd.DataFrame(
+        [
+            {
+                "route_key": str(route_key or "UNKNOWN"),
+                "departure_hour": dep_hour,
+                "day_of_week": dow,
+                "is_weekend": int(dow >= 5),
+            }
+        ]
+    )
+    pred_min = round(float(max(1.0, pipeline.predict(x_pred)[0])), 1)
+    return {
+        "ready": True,
+        "predicted_minutes": pred_min,
+        "sample_count": n,
+        "recent_total": recent_total,
+        "recent_late_count": late_count,
+        "recent_scope": scope_label,
+    }

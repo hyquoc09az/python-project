@@ -9,9 +9,12 @@ from streamlit_folium import st_folium
 
 from src.etl.clean_and_load import clean_metro_stations
 from src.services.osm_network import OSM_LICENSE_URL, load_osm_routes
+from src.db import now_vn
+from src.services.service_hours import hours
 from src.services.route_planner import lookup_network_routes, lookup_route_stop_sequence
 from src.ui.map_view import build_network_map
 from src.ui.searchable_select import searchable_select
+from src.ui.theme import get_theme_mode
 
 
 def render_lookup_page(engine: Engine) -> None:
@@ -53,9 +56,29 @@ def _render_osm_lookup() -> None:
         stations = stations.sort_values("station_sequence", ascending=route["fr"] == "Bến Thành")
         route = {**route, "s": list(stations[["lon", "lat", "stop_name"]].itertuples(index=False, name=None))}
         st.caption("Đường ray từ OpenStreetMap · 14 ga từ dữ liệu Citylines trong dự án.")
+    if mode == "metro":
+        window = hours("M1", now_vn().date())
+        if window:
+            st.info(f"Metro 1 hôm nay · {window[0]}–{window[1]}")
+    elif route.get("oh"):
+        code = route["ref"]
+        if code in ("153", "154", "155", "156V"):
+            refs = [code + "_DI", code + "_VE"] if code in ("153", "154") else [code + "_VONG"]
+            spans = ["–".join(hours(r, now_vn().date())) for r in refs]
+            st.caption("Giờ tham khảo · " + ("Lượt đi " + spans[0] + " · Lượt về " + spans[1]
+                                            if len(spans) == 2 else spans[0]))
+        else:
+            st.caption(f"Khung hoạt động theo OpenStreetMap · {route['oh']}")
+    theme_mode = get_theme_mode()
     overview = mode == "bus" and st.checkbox("Hiện tất cả tuyến buýt trong snapshot")
-    fmap = build_network_map(bus_routes if overview else [route], mode, show_stops=not overview)
-    st_folium(fmap, width=None, height=410, returned_objects=[], key=f"osm-{mode}-{route.get('id', selected)}-{overview}")
+    fmap = build_network_map(bus_routes if overview else [route], mode, show_stops=not overview, theme_mode=theme_mode)
+    st_folium(
+        fmap,
+        width=None,
+        height=420,
+        returned_objects=[],
+        key=f"osm-{mode}-{route.get('id', selected)}-{overview}-{theme_mode}",
+    )
     if overview:
         return
     if mode == "bus":

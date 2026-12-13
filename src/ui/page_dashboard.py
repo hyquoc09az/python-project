@@ -19,6 +19,7 @@ from src.services.dashboard_stats import (
 from src.services.departure_advisor import compute_departure_advice_from_df
 from src.services.ml_predictor import evaluate_duration_regression
 from src.ui.explain_chart import build_departure_explanation_figure
+from src.ui.theme import get_theme_mode, get_tokens, plotly_theme_layout
 
 
 def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
@@ -77,31 +78,88 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
     )
     metrics = compute_dashboard_metrics(df_filtered)
 
-    # KPI tổng quan
-    k1, k2 = st.columns(2)
+    # KPI tổng quan (hàng 1 & 2)
+    k1, k2, k3 = st.columns(3)
     k1.metric("Chuyến đã hoàn tất", f"{metrics['completed_count']} / {metrics['total_records']}")
     k2.metric(
         "Tổng chi phí đã ghi",
         f"{metrics['total_actual_fare_vnd']:,} đ".replace(",", "."),
-        help=f"Tính trên {metrics['fare_recorded_count']} chuyến có ghi tiền (gồm {metrics['zero_fare_count']} chuyến 0 đ; bỏ qua {metrics['fare_missing_count']} chuyến chưa ghi tiền).",
+        help=f"Chỉ tính trên {metrics['fare_recorded_count']} chuyến hoàn tất có ghi tiền (gồm {metrics['zero_fare_count']} chuyến 0 đ; bỏ qua chuyến chưa thực hiện/chưa ghi tiền).",
     )
-    k3, k4 = st.columns(2)
     k3.metric(
+        "Chi phí TB / ngày có đi",
+        f"{metrics['avg_daily_fare_vnd']:,} đ".replace(",", ".") if metrics["avg_daily_fare_vnd"] is not None else "—",
+    )
+
+    k4, k5, k6 = st.columns(3)
+    k4.metric(
         "Trung vị thời lượng",
         f"{metrics['median_actual_minutes']:.1f} phút" if metrics["median_actual_minutes"] is not None else "—",
     )
-    k4.metric(
-        "Chênh lệch TB (Thực tế − Dự kiến)",
-        f"{metrics['avg_delta_minutes']:+.1f} phút" if metrics["avg_delta_minutes"] is not None else "—",
+    month_lbl = f"tháng {metrics['current_month_label']}" if metrics["current_month_label"] else "trong kỳ"
+    month_min = metrics["current_month_minutes"]
+    k5.metric(
+        f"Tổng thời gian ({month_lbl})",
+        f"{month_min / 60:.1f} giờ ({month_min:.0f}p)" if month_min >= 60 else f"{month_min:.0f} phút",
+    )
+    k6.metric(
+        "Tỷ lệ đến đúng giờ",
+        f"{metrics['on_time_rate_pct']:.1f}%" if metrics["on_time_rate_pct"] is not None else "—",
+        help=f"{metrics['on_time_count']}/{metrics['evaluated_punctuality_count']} chuyến đến kịp giờ hẹn hoặc không trễ quá 3 phút so với dự kiến.",
     )
 
+    # Điểm nhấn phân tích: Tuyến hay trễ, Khung giờ hiệu quả nhất, So sánh tháng này vs tháng trước
+    ins1, ins2, ins3 = st.columns(3)
+    with ins1:
+        md = metrics["most_delayed_route"]
+        if md:
+            st.info(
+                f"⚠️ **Tuyến hay trễ nhất:** `{md['route_key']}`  \n"
+                f"Trễ TB **+{md['avg_delta_minutes']:.1f} phút** ({md['late_trips']}/{md['total_trips']} chuyến trễ)"
+            )
+        else:
+            st.success("✅ Chưa ghi nhận tuyến nào có xu hướng trễ trung bình dương.")
+    with ins2:
+        bw = metrics["best_time_window"]
+        if bw:
+            delta_s = f" ({bw['avg_delta_minutes']:+.1f}p so với dự kiến)" if bw["avg_delta_minutes"] is not None else ""
+            st.info(
+                f"⚡ **Khung giờ hiệu quả nhất:**  \n{bw['time_window']}  \n"
+                f"TB **{bw['avg_actual_minutes']:.1f} phút**{delta_s} · {bw['trips']} chuyến"
+            )
+        else:
+            st.info("⚡ Chưa đủ dữ liệu để đánh giá khung giờ hiệu quả nhất.")
+    with ins3:
+        mc = metrics["month_comparison"]
+        if mc and mc["has_previous_data"]:
+            d_trips = mc["current_trips"] - mc["previous_trips"]
+            d_fare = mc["current_fare_vnd"] - mc["previous_fare_vnd"]
+            st.info(
+                f"📅 **So sánh {mc['current_label']} vs {mc['previous_label']}:**  \n"
+                f"Số chuyến: **{mc['current_trips']}** ({d_trips:+d})  \n"
+                f"Chi phí: **{mc['current_fare_vnd']:,} đ** ({d_fare:+,} đ)".replace(",", ".")
+            )
+        elif mc:
+            st.info(
+                f"📅 **Tháng {mc['current_label']}:** {mc['current_trips']} chuyến · "
+                f"{mc['current_fare_vnd']:,} đ (chưa có dữ liệu tháng {mc['previous_label']} để so sánh).".replace(",", ".")
+            )
+        else:
+            st.info("📅 Chưa có dữ liệu theo tháng để so sánh.")
+
+    avg_delta_str = f"{metrics['avg_delta_minutes']:+.1f} phút" if metrics["avg_delta_minutes"] is not None else "—"
     st.caption(
-        f"Quy tắc tính: Thời lượng chỉ tính trên {metrics['completed_count']} chuyến đã hoàn tất. "
-        f"Chi phí tính trên {metrics['fare_recorded_count']} chuyến đã ghi tiền "
-        f"({metrics['zero_fare_count']} chuyến 0 đồng hợp lệ, {metrics['fare_missing_count']} chuyến chưa ghi)."
+        f"Quy tắc tính: Thời lượng & chi phí thực trả chỉ tính trên {metrics['completed_count']} chuyến đã hoàn tất "
+        f"({metrics['fare_recorded_count']} chuyến có ghi tiền, {metrics['zero_fare_count']} chuyến 0 đồng hợp lệ, "
+        f"{metrics['fare_missing_count']} bản ghi chưa hoàn tất / chưa ghi tiền). "
+        f"Chênh lệch TB thực tế − dự kiến: {avg_delta_str}."
     )
 
     # 1. Biểu đồ chi phí theo tuần
+    active_mode = get_theme_mode()
+    c_tok = get_tokens(active_mode)["colors"]
+    p_layout = plotly_theme_layout(active_mode)
+
     st.markdown("#### 💳 Chi phí thực trả theo tuần")
     weekly_df = metrics["weekly_cost_df"]
     if not weekly_df.empty:
@@ -111,10 +169,10 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
             y="total_fare_vnd",
             text="total_fare_vnd",
             labels={"week": "Tuần (ISO)", "total_fare_vnd": "Tổng chi phí (VNĐ)"},
-            color_discrete_sequence=["#2E7D32"],
+            color_discrete_sequence=[c_tok["brandPrimary"]],
         )
         fig_week.update_traces(texttemplate="%{text:,.0f} đ", textposition="outside")
-        fig_week.update_layout(height=300, margin=dict(l=35, r=15, t=25, b=40), template="plotly_white")
+        fig_week.update_layout(height=310, margin=dict(l=40, r=16, t=28, b=42), **p_layout)
         st.plotly_chart(fig_week, width="stretch", config={"displayModeBar": False})
     else:
         st.info("Chưa có chuyến nào ghi nhận tiền thực trả trong phạm vi lọc.")
@@ -129,10 +187,10 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
             y="completed_trips",
             text="completed_trips",
             labels={"route_key": "Mã tuyến", "completed_trips": "Số chuyến hoàn tất"},
-            color_discrete_sequence=["#1565C0"],
+            color_discrete_sequence=[c_tok["transitModes"]["standardBus"]["fill"]],
         )
         fig_route.update_traces(textposition="outside")
-        fig_route.update_layout(height=280, margin=dict(l=35, r=15, t=25, b=40), template="plotly_white")
+        fig_route.update_layout(height=290, margin=dict(l=40, r=16, t=28, b=42), **p_layout)
         st.plotly_chart(fig_route, width="stretch", config={"displayModeBar": False})
     else:
         st.info("Chưa có chuyến hoàn tất để thống kê theo tuyến.")
@@ -147,7 +205,7 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 name="Dự kiến (phút)",
                 x=pva_df["date_label"],
                 y=pva_df["planned_minutes"],
-                marker_color="#90CAF9",
+                marker_color=c_tok["transitModes"]["standardBus"]["fill"],
             )
         )
         fig_pva.add_trace(
@@ -155,17 +213,17 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 name="Thực tế (phút)",
                 x=pva_df["date_label"],
                 y=pva_df["actual_minutes"],
-                marker_color="#EF6C00",
+                marker_color=c_tok["accentActionOrange"],
             )
         )
         fig_pva.update_layout(
             barmode="group",
             xaxis_title="Chuyến đi",
             yaxis_title="Thời lượng (phút)",
-            height=320,
-            margin=dict(l=35, r=15, t=30, b=45),
+            height=330,
+            margin=dict(l=40, r=16, t=34, b=46),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
-            template="plotly_white",
+            **p_layout,
         )
         st.plotly_chart(fig_pva, width="stretch", config={"displayModeBar": False})
     else:

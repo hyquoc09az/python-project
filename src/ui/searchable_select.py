@@ -9,6 +9,8 @@ from typing import Any
 
 import streamlit as st
 
+from src.ui.theme import get_tokens
+
 _HTML = """
 <div class="ss-wrapper">
   <label class="ss-label"></label>
@@ -32,8 +34,8 @@ _CSS = """
 .ss-wrapper {
   position: relative;
   width: 100%;
-  font-family: var(--st-font, "Source Sans Pro", sans-serif);
-  color: var(--st-text-color, #1B2621);
+  font-family: var(--ss-font, 'Be Vietnam Pro', sans-serif);
+  color: var(--ss-text, #0F172A);
   box-sizing: border-box;
 }
 .ss-wrapper * {
@@ -41,38 +43,39 @@ _CSS = """
 }
 .ss-label {
   display: block;
-  font-size: 14px;
-  font-weight: 400;
+  font-size: var(--ss-caption-size, 14px);
+  font-weight: 600;
   line-height: 1.5;
-  margin-bottom: 4px;
-  color: var(--st-text-color, #1B2621);
+  margin-bottom: 5px;
+  color: var(--ss-text, #0F172A);
 }
 .ss-trigger {
   width: 100%;
-  min-height: 42px;
-  padding: 8px 12px;
+  min-height: var(--ss-touch-min, 48px);
+  padding: 10px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  background: var(--st-secondary-background-color, #F4F8F5);
-  color: var(--st-text-color, #1B2621);
-  border: 1px solid rgba(49, 51, 63, 0.2);
-  border-radius: 8px;
+  background: var(--ss-subtle, #EBF2F0);
+  color: var(--ss-text, #0F172A);
+  border: var(--ss-bw, 1px) solid var(--ss-border, #64748B);
+  border-radius: 10px;
   font-family: inherit;
-  font-size: 15px;
+  font-size: var(--ss-body-size, 16px);
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .ss-trigger:hover {
-  border-color: var(--st-primary-color, #2E7D32);
+  border-color: var(--ss-brand, #00654A);
 }
 .ss-trigger.is-open,
 .ss-trigger:focus-visible {
   outline: none;
-  border-color: var(--st-primary-color, #2E7D32);
-  box-shadow: 0 0 0 1px var(--st-primary-color, #2E7D32);
+  border-color: var(--ss-brand, #00654A);
+  box-shadow: 0 0 0 2px var(--ss-brand-soft, #D8F3E8);
 }
 .ss-trigger-text {
   flex: 1;
@@ -82,8 +85,8 @@ _CSS = """
 }
 .ss-chevron {
   flex-shrink: 0;
-  font-size: 12px;
-  opacity: 0.75;
+  font-size: 13px;
+  opacity: 0.8;
   transition: transform 0.15s ease;
 }
 .ss-trigger.is-open .ss-chevron {
@@ -91,23 +94,23 @@ _CSS = """
 }
 .ss-panel {
   margin-top: 6px;
-  background: var(--st-background-color, #FFFFFF);
-  border: 1px solid rgba(46, 125, 50, 0.45);
-  border-radius: 10px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+  background: var(--ss-surface, #FFFFFF);
+  border: var(--ss-bw, 1px) solid var(--ss-brand, #00654A);
+  border-radius: 12px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
   overflow: hidden;
 }
 .ss-search-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 10px;
-  background: var(--st-secondary-background-color, #F4F8F5);
-  border-bottom: 1px solid rgba(49, 51, 63, 0.12);
+  padding: 8px 12px;
+  background: var(--ss-subtle, #EBF2F0);
+  border-bottom: 1px solid var(--ss-border-subtle, #CBD5E1);
 }
 .ss-search-icon {
   font-size: 14px;
-  opacity: 0.7;
+  opacity: 0.8;
   flex-shrink: 0;
 }
 .ss-search-input {
@@ -115,73 +118,71 @@ _CSS = """
   min-width: 0;
   border: none;
   background: transparent;
-  color: var(--st-text-color, #1B2621);
+  color: var(--ss-text, #0F172A);
   font-family: inherit;
-  font-size: 16px;
+  font-size: var(--ss-body-size, 16px);
   outline: none;
   padding: 4px 2px;
 }
 .ss-search-input::placeholder {
-  color: rgba(27, 38, 33, 0.52);
-  font-size: 14px;
+  color: var(--ss-muted, #475569);
+  font-size: var(--ss-caption-size, 14px);
 }
 .ss-clear-btn {
   border: none;
-  background: rgba(49, 51, 63, 0.1);
-  color: var(--st-text-color, #1B2621);
+  background: var(--ss-surface, #FFFFFF);
+  color: var(--ss-text, #0F172A);
   border-radius: 999px;
-  width: 24px;
-  height: 24px;
-  font-size: 12px;
-  line-height: 24px;
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+  line-height: 28px;
   text-align: center;
   cursor: pointer;
   padding: 0;
   flex-shrink: 0;
 }
-.ss-clear-btn:hover {
-  background: rgba(49, 51, 63, 0.2);
-}
 .ss-count {
-  padding: 4px 12px;
-  font-size: 12px;
-  color: rgba(27, 38, 33, 0.65);
-  background: var(--st-background-color, #FFFFFF);
-  border-bottom: 1px solid rgba(49, 51, 63, 0.06);
+  padding: 5px 12px;
+  font-size: var(--ss-caption-size, 13px);
+  color: var(--ss-muted, #475569);
+  background: var(--ss-surface, #FFFFFF);
+  border-bottom: 1px solid var(--ss-border-subtle, #CBD5E1);
 }
 .ss-list {
   list-style: none;
   margin: 0;
-  padding: 4px;
-  max-height: 250px;
+  padding: 6px;
+  max-height: 260px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
 .ss-option {
-  padding: 9px 10px;
-  border-radius: 6px;
-  font-size: 14px;
-  line-height: 1.35;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: var(--ss-body-size, 15px);
+  line-height: 1.4;
   cursor: pointer;
-  min-height: 40px;
+  min-height: var(--ss-touch-min, 44px);
   display: flex;
   align-items: center;
+  color: var(--ss-text, #0F172A);
   transition: background-color 0.1s ease;
 }
 .ss-option:hover,
 .ss-option.is-active {
-  background: rgba(46, 125, 50, 0.1);
+  background: var(--ss-subtle, #EBF2F0);
 }
 .ss-option.is-selected {
-  background: rgba(46, 125, 50, 0.16);
-  font-weight: 600;
-  color: #1B5E20;
+  background: var(--ss-brand-soft, #D8F3E8);
+  font-weight: 700;
+  color: var(--ss-on-brand-soft, #004734);
 }
 .ss-empty {
-  padding: 14px 12px;
+  padding: 16px 12px;
   text-align: center;
-  font-size: 13px;
-  color: rgba(27, 38, 33, 0.6);
+  font-size: var(--ss-caption-size, 14px);
+  color: var(--ss-muted, #475569);
 }
 """
 
@@ -197,6 +198,11 @@ export default function(component) {
   const clearBtn = parentElement.querySelector(".ss-clear-btn");
   const countEl = parentElement.querySelector(".ss-count");
   const listEl = parentElement.querySelector(".ss-list");
+
+  const theme = data?.theme;
+  if (wrapper && theme) {
+    Object.entries(theme).forEach(([k, v]) => wrapper.style.setProperty(k, v));
+  }
 
   const options = Array.isArray(data?.options) ? data.options : [];
   let selectedValue = data?.selected ?? (options[0]?.value ?? null);
@@ -419,11 +425,29 @@ def searchable_select(
         )
         selected_hint = prev_val if prev_val in options else default_val
 
+        tk = get_tokens()
+        c = tk["colors"]
         payload = {
             "label": label,
             "options": [{"value": opt, "label": format_func(opt)} for opt in options],
             "selected": selected_hint,
             "placeholder": search_placeholder,
+            "theme": {
+                "--ss-font": tk["font"],
+                "--ss-surface": c["bgSurface"],
+                "--ss-subtle": c["bgSurfaceSubtle"],
+                "--ss-text": c["textPrimary"],
+                "--ss-muted": c["textMuted"],
+                "--ss-border": c["borderDefault"],
+                "--ss-border-subtle": c["borderSubtle"],
+                "--ss-brand": c["brandPrimary"],
+                "--ss-brand-soft": c["brandPrimarySoft"],
+                "--ss-on-brand-soft": c["brandOnPrimarySoft"],
+                "--ss-touch-min": tk["ergo"]["touchTargetMin"],
+                "--ss-bw": tk["ergo"]["borderWidth"],
+                "--ss-body-size": tk["scale"]["body"]["size"],
+                "--ss-caption-size": tk["scale"]["caption"]["size"],
+            },
         }
         res = _REGISTERED_COMPONENT(
             key=comp_key,

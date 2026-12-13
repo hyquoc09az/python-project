@@ -3,11 +3,13 @@
 from .connection import DEFAULT_TZ, first_valid_vn_dt, get_database_url, get_engine, init_db, now_vn, to_vn_tz
 from .schema import (
     fares,
+    favorite_places,
     metadata,
     route_edges,
     route_stops,
     routes,
     saved_routes,
+    search_history,
     stops,
     trip_legs,
     trips,
@@ -32,4 +34,6 @@ __all__ = [
     "saved_routes",
     "trips",
     "trip_legs",
+    "favorite_places",
+    "search_history",
 ]

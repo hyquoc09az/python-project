@@ -438,8 +438,8 @@
     {
       "id": "B153_BINH_AN_DI",
       "name": "Bến tàu thủy Bình An (Chiều đi)",
-      "lat": 10.7924,
-      "lon": 106.7285
+      "lat": 10.79736,
+      "lon": 106.72877
     },
     {
       "id": "B153_AN_PHU_DI",
@@ -468,8 +468,8 @@
     {
       "id": "B153_BINH_AN_VE",
       "name": "Bến tàu thủy Bình An (Chiều về)",
-      "lat": 10.7925,
-      "lon": 106.7284
+      "lat": 10.79735,
+      "lon": 106.72873
     },
     {
       "id": "B154_DA_CAU_SG",

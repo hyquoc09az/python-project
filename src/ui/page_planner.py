@@ -7,14 +7,13 @@ from typing import Any
 
 import streamlit as st
 from sqlalchemy import Engine, and_, func, select
-from streamlit_folium import st_folium
+
 
 from src.data_catalog import SAMPLE_DIR
 from src.db import DEFAULT_TZ, now_vn, trips
 from src.delay import DelayModel
 from src.services.departure_advisor import advise_departure_from_db, classify_day_type
 from src.services.route_planner import (
-    MODE_LABELS,
     compare_route_options,
     list_routable_stops,
 )
@@ -25,7 +24,9 @@ from src.services.trip_manager import (
     save_favorite_route,
 )
 from src.ui.explain_chart import build_departure_explanation_figure
-from src.ui.map_view import build_route_map
+from src.services.service_hours import check_legs
+from src.ui.address_planner import render_address
+from src.ui.itinerary import render_journey, render_ml_coaching_card
 from src.ui.searchable_select import searchable_select
 
 
@@ -78,9 +79,40 @@ def _default_target_date(engine: Engine, user_id: int) -> tuple[date, bool]:
     return today, False
 
 
+def _journey_time(clock, now, default_date, arrival, suffix):
+    if clock == "Đi ngay":
+        st.caption(f"Hôm nay · {now:%H:%M} giờ TP.HCM")
+        return now
+    left, right = st.columns(2)
+    coming = now + timedelta(minutes=30)
+    if clock == "Đến trước":
+        day = max(default_date, now.date() + timedelta(days=int(arrival <= now.time())))
+        initial = arrival
+    else:
+        day, initial = coming.date(), coming.time()
+    date_value = left.date_input("Ngày đi", value=day, min_value=now.date(), format="DD/MM/YYYY",
+                                 key=f"day_{clock}_{suffix}")
+    time_value = right.time_input(clock, value=initial, step=60, key=f"hour_{clock}_{suffix}")
+    moment = datetime.combine(date_value, time_value, tzinfo=DEFAULT_TZ)
+    if moment < now:
+        st.warning("Thời điểm đã qua. Hãy chọn lại giờ hoặc ngày đi.")
+        return None
+    return moment
+
+
 def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
     """Trang Lập hành trình — bố cục một cột ưu tiên điện thoại."""
-    st.subheader("🧭 Lập hành trình — Đi học đúng giờ")
+    now = now_vn().replace(second=0, microsecond=0)
+    source = st.segmented_control("Tìm theo", ["Địa chỉ", "Ga và trạm quen thuộc"],
+                                  default="Địa chỉ", selection_mode="single", label_visibility="collapsed")
+    clock = st.radio("Thời gian", ("Đi ngay", "Xuất phát lúc", "Đến trước"), horizontal=True,
+                     label_visibility="collapsed", key="planner_clock")
+    backwards = clock == "Đến trước"
+    if source != "Ga và trạm quen thuộc":
+        moment = _journey_time(clock, now, now.date(), time(7, 30), "address")
+        if moment is not None:
+            render_address(engine, current_user, moment, backwards, clock, now)
+        return
 
     planner_flash = st.session_state.pop("planner_flash", None)
     if planner_flash:
@@ -101,6 +133,7 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
         for s in stops_list
     }
 
+    st.caption("Các tuyến mẫu kết nối Metro 1 · Muốn tìm thêm tuyến buýt, chọn Địa chỉ.")
     # 1. Chọn nhanh từ Hành trình quen thuộc (saved_routes)
     saved_list = list_saved_routes(engine, current_user["id"])
     saved_route_id: int | None = None
@@ -129,40 +162,51 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
 
     # 2. Form chọn điểm đi, điểm đến, ngày/giờ cần có mặt, chế độ
     fav_scope = str(saved_route_id or "custom")
-    origin_code = searchable_select(
-        "Điểm đi",
-        options=stop_codes,
-        index=stop_codes.index(default_origin),
-        format_func=lambda c: stop_labels[c],
-        key=f"planner_origin_{fav_scope}",
-    )
-    dest_code = searchable_select(
-        "Điểm đến",
-        options=stop_codes,
-        index=stop_codes.index(default_dest),
-        format_func=lambda c: stop_labels[c],
-        key=f"planner_dest_{fav_scope}",
-    )
+    o_key = f"planner_origin_{fav_scope}"
+    d_key = f"planner_dest_{fav_scope}"
 
-    default_date, shifted_to_weekday = _default_target_date(engine, int(current_user["id"]))
-    col_d, col_t = st.columns(2)
-    with col_d:
-        target_date = st.date_input("Ngày đi", value=default_date)
-    with col_t:
-        target_time = st.time_input("Giờ cần có mặt", value=default_arrival)
-    if shifted_to_weekday and target_date == default_date:
-        st.caption(
-            f"📅 Hôm nay là cuối tuần và bạn chưa có mẫu cuối tuần — đang chọn sẵn ngày thường kế tiếp ({default_date.strftime('%d/%m/%Y')})."
+    def _swap_stops() -> None:
+        o_val = st.session_state.get(o_key)
+        d_val = st.session_state.get(d_key)
+        if o_val is not None and d_val is not None:
+            st.session_state[o_key], st.session_state[d_key] = d_val, o_val
+
+    sc1, sc2, sc3 = st.columns([5, 5, 1.6], vertical_alignment="bottom")
+    with sc1:
+        origin_code = searchable_select(
+            "Điểm đi",
+            options=stop_codes,
+            index=stop_codes.index(default_origin),
+            format_func=lambda c: stop_labels[c],
+            key=o_key,
+        )
+    with sc2:
+        dest_code = searchable_select(
+            "Điểm đến",
+            options=stop_codes,
+            index=stop_codes.index(default_dest),
+            format_func=lambda c: stop_labels[c],
+            key=d_key,
+        )
+    with sc3:
+        st.button("⇅ Đảo", on_click=_swap_stops, help="Đảo chiều điểm đi và điểm đến", width="stretch")
+
+    default_date, _ = _default_target_date(engine, int(current_user["id"]))
+    moment = _journey_time(clock, now, default_date, default_arrival, fav_scope)
+    if moment is None:
+        return
+    if origin_code == dest_code:
+        st.info("Hãy chọn điểm đến khác điểm đi.")
+        return
+    travel_mode_choice = "normal"
+    if backwards:
+        travel_mode_choice = st.radio(
+            "Chế độ gợi ý giờ xuất phát", options=["normal", "exam"],
+            format_func=lambda m: "Ngày thường" if m == "normal" else "Đi thi · dự phòng thêm",
+            horizontal=True,
         )
 
-    travel_mode_choice = st.radio(
-        "Chế độ gợi ý giờ xuất phát",
-        options=["normal", "exam"],
-        format_func=lambda m: "🌤️ Ngày thường (Trung vị)" if m == "normal" else "📝 Hôm nay đi thi (Dự phòng P90)",
-        horizontal=True,
-    )
-
-    with st.expander("⚙️ Tùy chọn vé & mô phỏng trễ xe buýt"):
+    with st.expander("Vé và tuỳ chọn nâng cao"):
         payment_method = st.radio(
             "Hình thức thanh toán vé Metro",
             options=["cashless", "cash"],
@@ -223,15 +267,38 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
         st.error(result["error"])
         return
 
-    options = result["options"]
+    options, issues = [], []
+    for opt in result["options"]:
+        if backwards:
+            advice = advise_departure_from_db(
+                engine=engine, user_id=current_user["id"], target_arrival=moment,
+                graph_estimated_minutes=opt["minutes"], travel_mode=travel_mode_choice,
+                route_signature=opt["route_signature"], origin_stop_code=origin_code,
+                dest_stop_code=dest_code, include_demo_samples=include_demo_samples,
+                relax_time_window_if_empty=relax_time_window,
+            )
+            departure = advice["recommended_departure_at"]
+            if departure < now:
+                issues.append("Đã qua giờ cần xuất phát để đến kịp. Hãy chọn giờ đến muộn hơn.")
+                continue
+            opt["advice"] = advice
+        else:
+            departure = moment
+        reason = check_legs(opt["legs"], departure)
+        if reason:
+            issues.append(reason)
+        else:
+            options.append(opt)
     if not options:
-        st.error("Không có phương án nào khả dụng.")
+        st.warning("Không có hành trình phù hợp vào thời điểm này.")
+        for reason in dict.fromkeys(issues):
+            st.write(reason)
+        st.caption("Chọn Xuất phát lúc để xem hành trình vào sáng hôm sau.")
         return
 
     # Chọn phương án nếu có nhiều hơn 1 phương án khác nhau
     if len(options) == 1:
         selected_opt = options[0]
-        st.caption(f"Phương án tối ưu ({selected_opt['merged_label']} · thuật toán {selected_opt['algorithm'].upper()})")
     else:
         default_opt_idx = next(
             (i for i, opt in enumerate(options) if default_criterion in opt["criteria"]),
@@ -251,52 +318,23 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
         )
         selected_opt = options[opt_idx]
 
-    # 3. Tính gợi ý giờ xuất phát từ M09
-    target_dt = datetime.combine(target_date, target_time, tzinfo=DEFAULT_TZ)
-    advice = advise_departure_from_db(
-        engine=engine,
-        user_id=current_user["id"],
-        target_arrival=target_dt,
-        graph_estimated_minutes=selected_opt["minutes"],
-        travel_mode=travel_mode_choice,
-        route_signature=selected_opt["route_signature"],
-        origin_stop_code=origin_code,
-        dest_stop_code=dest_code,
-        include_demo_samples=include_demo_samples,
-        relax_time_window_if_empty=relax_time_window,
-    )
-
-    # 4. THẺ GIỜ XUẤT PHÁT & NÚT HÀNH ĐỘNG CHÍNH (đặt TRƯỚC bản đồ trên điện thoại)
-    day_note = (
-        f" (lùi sang ngày {advice['recommended_departure_date_str']})"
-        if advice["crossed_previous_day"]
-        else ""
-    )
-    st.markdown(
-        f"""
-        <div style="background:#E8F5E9;border-left:5px solid #2E7D32;padding:14px 16px;border-radius:10px;margin:8px 0 12px 0;">
-            <div style="font-size:13px;color:#1B5E20;font-weight:600;">
-                GỢI Ý GIỜ XUẤT PHÁT ({advice['travel_mode_label'].upper()})
-            </div>
-            <div style="font-size:32px;font-weight:800;color:#1B5E20;line-height:1.2;">
-                {advice['recommended_departure_str']}<span style="font-size:14px;font-weight:500;">{day_note}</span>
-            </div>
-            <div style="font-size:13px;color:#2E7D32;margin-top:4px;">
-                Để kịp có mặt lúc <b>{advice['target_arrival_str']}</b> · Áp dụng <b>{advice['chosen_minutes']:.1f} phút</b>
-                ({advice['metric_name']}, n={advice['sample_count']})
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
+    departure = selected_opt["legs"][0]["start_at"]
+    target_dt = moment if backwards else selected_opt["legs"][-1]["end_at"]
+    target_time = target_dt.time()
+    if backwards:
+        advice = selected_opt["advice"]
+        render_ml_coaching_card(
+            engine,
+            int(current_user["id"]),
+            advice,
+            target_dt,
+            selected_opt.get("route_signature") or selected_opt.get("primary_route_code"),
+        )
+        if selected_opt["legs"][-1]["end_at"] > target_dt:
+            st.warning("Thời gian trên bản đồ dài hơn ước tính từ nhật ký. Hãy dự phòng thêm.")
+    render_journey(selected_opt, result["stop_map"])
     if use_bayes_delay:
-        st.info("ℹ️ Thời lượng đồ thị đang cộng thêm độ trễ dự kiến từ Naive Bayes (**Dữ liệu mô phỏng**).")
-
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Ước tính đồ thị", f"{selected_opt['minutes']:.1f} phút")
-    m2.metric("Tiền vé dự kiến", format_fare_display(selected_opt["fare_vnd"]))
-    m3.metric("Chuyển tuyến", f"{selected_opt['transfers']} lần")
+        st.caption("Đã cộng thời gian trễ mô phỏng vào thời lượng dự kiến.")
 
     # Nút hành động chính: Lưu chuyến dự kiến (M07)
     btn_col1, btn_col2 = st.columns(2)
@@ -318,7 +356,7 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 travel_mode=travel_mode_choice,
                 day_type=classify_day_type(target_dt),
                 target_arrival_at=target_dt,
-                recommended_departure_at=advice["recommended_departure_at"],
+                recommended_departure_at=departure,
                 saved_route_id=saved_route_id if matches_saved else None,
                 notes=f"Lưu từ Lập hành trình ({selected_opt['merged_label']})",
                 data_source="real",
@@ -363,41 +401,9 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 except ValueError as exc:
                     st.error(str(exc))
 
-    # 5. Mục "Vì sao chọn giờ này?" (M10 Plotly — dùng CÙNG dict advice từ M09)
-    with st.expander("📊 Vì sao chọn giờ này?", expanded=True):
-        st.caption(advice["basis_label"])
-        if advice.get("demo_sample_count", 0) > 0:
-            st.caption(
-                f"Nguồn quan sát: {advice['real_sample_count']} nhật ký thực tế, "
-                f"{advice['demo_sample_count']} chuyến dữ liệu minh họa."
-            )
-        fig = build_departure_explanation_figure(advice)
-        st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
-
-    # 6. Danh sách từng chặng (xem nhanh trên màn hình nhỏ)
-    st.markdown("#### 📋 Chi tiết từng chặng")
-    for leg in selected_opt["legs"]:
-        icon = {"metro": "🚇", "bus": "🚌", "walk": "🚶"}.get(leg["mode"], "➡️")
-        route_badge = f" · Tuyến `{leg['route_code']}`" if leg.get("route_code") else ""
-        wait_txt = f" (chờ {leg['wait_minutes']:.1f}p + chạy {leg['travel_minutes']:.1f}p)" if leg["wait_minutes"] > 0 else ""
-        fare_txt = format_fare_display(leg.get("planned_fare_vnd"))
-        st.markdown(
-            f"**{leg['leg_order']}. {icon} {MODE_LABELS.get(leg['mode'], leg['mode'])}{route_badge}**  \n"
-            f"{leg['from_stop_name']} → {leg['to_stop_name']}  \n"
-            f"⏱️ {leg['planned_minutes']:.1f} phút{wait_txt} · 💳 {fare_txt}"
-        )
-
-    # 7. Bản đồ Folium (đặt sau giờ xuất phát, nút lưu và danh sách chặng)
-    st.markdown("#### 🗺️ Bản đồ lộ trình")
-    st.caption(
-        "🔵 Metro số 1 · 🟢 Xe buýt · 🟠 Đi bộ. Nét liền theo hình học OpenStreetMap. "
-        "Nét đứt nối trạm để minh họa khi chưa khớp đường chạy hoặc lối đi bộ."
-    )
-    fmap = build_route_map(selected_opt, stop_map=result["stop_map"])
-    st_folium(
-        fmap,
-        width=None,
-        height=360,
-        returned_objects=[],
-        key=f"planner_map_{fav_scope}_{origin_code}_{dest_code}_{payment_method}_{selected_opt['route_signature']}",
-    )
+    if backwards:
+        with st.expander("Vì sao chọn giờ này?"):
+            st.caption(advice["basis_label"])
+            st.caption(f"{advice['real_sample_count']} nhật ký thực tế · {advice['demo_sample_count']} chuyến minh họa")
+            st.plotly_chart(build_departure_explanation_figure(advice), width="stretch",
+                            config={"displayModeBar": False})

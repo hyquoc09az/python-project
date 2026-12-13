@@ -298,8 +298,50 @@ trip_legs = Table(
     CheckConstraint("actual_minutes IS NULL OR actual_minutes >= 0", name="ck_trip_legs_amin"),
 )
 
+# 10. Địa điểm yêu thích (Nhà, Trường, Công ty...)
+favorite_places = Table(
+    "favorite_places",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column(
+        "user_id",
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("label", String(64), nullable=False),
+    Column("category", String(32), nullable=False, default="other"),
+    Column("address_text", String(255), nullable=False),
+    Column("lat", Float, nullable=True),
+    Column("lon", Float, nullable=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
+    UniqueConstraint("user_id", "label", name="uq_favorite_places_user_label"),
+    CheckConstraint("category IN ('home', 'school', 'work', 'other')", name="ck_favorite_places_cat"),
+    CheckConstraint("lat IS NULL OR (lat >= -90 AND lat <= 90)", name="ck_favorite_places_lat"),
+    CheckConstraint("lon IS NULL OR (lon >= -180 AND lon <= 180)", name="ck_favorite_places_lon"),
+)
+
+# 11. Lịch sử tìm kiếm hành trình gần đây
+search_history = Table(
+    "search_history",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column(
+        "user_id",
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("origin_query", String(255), nullable=False),
+    Column("dest_query", String(255), nullable=True),
+    Column("searched_at", DateTime(timezone=True), nullable=False),
+)
+
 Index("ix_route_edges_from_to", route_edges.c.from_stop_code, route_edges.c.to_stop_code)
 Index("ix_fares_route_payment", fares.c.route_code, fares.c.payment_method)
 Index("ix_trips_user_status", trips.c.user_id, trips.c.status)
 Index("ix_trips_user_sig", trips.c.user_id, trips.c.route_signature)
 Index("ix_trip_legs_trip", trip_legs.c.trip_id)
+Index("ix_favorite_places_user", favorite_places.c.user_id)
+Index("ix_search_history_user_time", search_history.c.user_id, search_history.c.searched_at)

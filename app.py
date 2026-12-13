@@ -13,31 +13,19 @@ from src.ui.page_dashboard import render_dashboard_page
 from src.ui.page_lookup import render_lookup_page
 from src.ui.page_my_trips import render_my_trips_page
 from src.ui.page_planner import render_planner_page
+from src.ui.theme import (
+    THEME_MODE_LABELS,
+    get_theme_mode,
+    render_theme_css,
+    render_theme_switcher,
+    wayfinding_strip_html,
+)
 
 st.set_page_config(
     page_title="Sài Gòn – Di Chuyển Xanh",
     page_icon="🚇",
-    layout="centered",
+    layout="wide",
     initial_sidebar_state="collapsed",
-)
-
-# CSS tối ưu một cột và vùng chạm lớn trên màn hình điện thoại
-st.markdown(
-    """
-    <style>
-    .block-container {
-        padding-top: 1.2rem;
-        padding-bottom: 2.5rem;
-        max-width: 760px;
-    }
-    div.stButton > button {
-        min-height: 44px;
-        font-weight: 600;
-        border-radius: 8px;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
 )
 
 
@@ -55,39 +43,58 @@ def _bootstrap_engine():
 
 def main() -> None:
     engine = _bootstrap_engine()
+    active_mode = get_theme_mode()
+    render_theme_css(active_mode)
 
-    st.title("🌿 Sài Gòn – Di Chuyển Xanh")
-    st.caption("Tra cứu Metro & xe buýt TP.HCM · Gợi ý giờ xuất phát đi học đúng giờ")
+    mode_badge = THEME_MODE_LABELS.get(active_mode, "☀️ Sáng Tiêu chuẩn")
+    st.markdown(
+        f"""
+        <div class="sg-brand-bar">
+            <span class="sg-brand-mark">SG</span>
+            <div style="flex:1;min-width:0">
+                <div class="sg-brand-title">Sài Gòn · Di Chuyển Xanh</div>
+                <div class="sg-brand-sub">Chỉ dẫn Xe buýt &amp; Metro TP.HCM · Chế độ: <b>{mode_badge}</b></div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     current_user = render_auth_gate(engine)
     if current_user is None:
         return
 
-    # Thanh thông tin tài khoản + nút đăng xuất + cảnh báo chuyến đang đi
+    # Thanh tài khoản + nút đăng xuất, ngay dưới là thanh chuyển 3 chế độ rộng rãi không bị cắt chữ
     active_trip = get_active_trip(engine, int(current_user["id"]))
-    top1, top2 = st.columns([3, 1])
-    with top1:
-        st.caption(
-            f"👤 Đang đăng nhập: **{current_user['display_name']}** (`{current_user['username']}`) · "
-            f"DB: `{engine.dialect.name}`"
-        )
-    with top2:
-        if st.button("Đăng xuất", width="stretch"):
+    u_col, out_col = st.columns([8.2, 1.8], vertical_alignment="center")
+    with u_col:
+        st.caption(f"👤 **{current_user['display_name']}** (@{current_user['username']})")
+    with out_col:
+        if st.button("Đăng xuất", type="tertiary", width="stretch"):
+            saved_theme = st.session_state.get("ui_theme_mode", "daylightStandard")
             st.session_state.clear()
+            st.session_state["ui_theme_mode"] = saved_theme
             st.rerun()
 
+    render_theme_switcher()
+
     if active_trip is not None:
-        st.warning(
-            f"🟢 Bạn đang có chuyến **#{active_trip['id']} ({active_trip['route_label']})** đang đi! "
-            "Mở tab **Chuyến của tôi** để bấm **Đã đến nơi**."
+        st.markdown(
+            wayfinding_strip_html(
+                "🚌",
+                f"Đang di chuyển · Chuyến #{active_trip['id']}: {active_trip['route_label']}",
+                "Mở mục 'Chuyến của tôi' để xem tiến trình chặng và bấm 'Đã đến nơi' khi tới trạm xuống.",
+                active_mode,
+            ),
+            unsafe_allow_html=True,
         )
 
-    # Điều hướng chính một chạm trên điện thoại
+    # Điều hướng chính một chạm — vùng chạm lớn 48px / 60px, tiếng Việt thuần 100%
     page = st.radio(
         "Điều hướng",
         options=["planner", "my_trips", "dashboard", "lookup"],
         format_func=lambda p: {
-            "planner": "🧭 Lập hành trình",
+            "planner": "🧭 Tìm đường",
             "my_trips": "🚌 Chuyến của tôi",
             "dashboard": "📊 Thống kê",
             "lookup": "🔎 Tra cứu tuyến",
@@ -95,7 +102,6 @@ def main() -> None:
         horizontal=True,
         label_visibility="collapsed",
     )
-    st.divider()
 
     if page == "planner":
         render_planner_page(engine, current_user)

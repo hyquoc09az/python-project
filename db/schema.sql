@@ -140,8 +140,31 @@ CREATE TABLE IF NOT EXISTS trip_legs (
     CONSTRAINT uq_trip_legs_order UNIQUE (trip_id, leg_order)
 );
 
+CREATE TABLE IF NOT EXISTS favorite_places (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    label VARCHAR(64) NOT NULL,
+    category VARCHAR(32) NOT NULL DEFAULT 'other' CHECK (category IN ('home', 'school', 'work', 'other')),
+    address_text VARCHAR(255) NOT NULL,
+    lat DOUBLE PRECISION CHECK (lat IS NULL OR (lat >= -90 AND lat <= 90)),
+    lon DOUBLE PRECISION CHECK (lon IS NULL OR (lon >= -180 AND lon <= 180)),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_favorite_places_user_label UNIQUE (user_id, label)
+);
+
+CREATE TABLE IF NOT EXISTS search_history (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    origin_query VARCHAR(255) NOT NULL,
+    dest_query VARCHAR(255),
+    searched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS ix_route_edges_from_to ON route_edges (from_stop_code, to_stop_code);
 CREATE INDEX IF NOT EXISTS ix_fares_route_payment ON fares (route_code, payment_method);
 CREATE INDEX IF NOT EXISTS ix_trips_user_status ON trips (user_id, status);
 CREATE INDEX IF NOT EXISTS ix_trips_user_sig ON trips (user_id, route_signature);
 CREATE INDEX IF NOT EXISTS ix_trip_legs_trip ON trip_legs (trip_id);
+CREATE INDEX IF NOT EXISTS ix_favorite_places_user ON favorite_places (user_id);
+CREATE INDEX IF NOT EXISTS ix_search_history_user_time ON search_history (user_id, searched_at);

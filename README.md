@@ -85,7 +85,7 @@ python demo.py --inventory
 # 15 ca kiểm thử định tuyến & Naive Bayes gốc
 python -m unittest -v test_routing
 
-# 8 nhóm kiểm thử tích hợp M01–M12
+# Kiểm thử tích hợp, giao diện, mạng lưới và lịch vận hành
 python -m unittest discover -s tests -v
 ```
 
@@ -114,11 +114,19 @@ python -m unittest discover -s tests -v
 
 Xem thêm [nguồn và giới hạn dữ liệu gốc](data/sample/README.md).
 
+### Bản đồ và tìm đường theo địa chỉ
+
+Đăng nhập rồi chọn **Lập hành trình → Địa chỉ**. Nhập địa chỉ, tọa độ theo thứ tự vĩ độ, kinh độ hoặc chạm bản đồ và đặt điểm. Bỏ trống đích để tìm đường đi bộ đến trạm. Khi có đích, ứng dụng tìm trạm phù hợp ở hai đầu, cho phép đổi trạm xuất phát và lưu chuyến kèm các chặng. Chọn **Ga và trạm quen thuộc → Đến trước** để xem gợi ý từ nhật ký và chế độ đi thi.
+
+- **Đi ngay** dùng giờ TP.HCM khi truy vấn. **Xuất phát lúc** và **Đến trước** cho phép chọn ngày giờ. Mỗi chặng được kiểm tra lại khi lên xe, kể cả sau khi đi bộ và chuyển tuyến. Thời gian chờ, đi xe và giờ đến trạm đều là ước tính.
+- **Thử không cần API** bằng cách tắt tìm trực tuyến, chọn 08:00 một ngày tới rồi nhập `10.7860641, 106.6933006` và bỏ trống điểm đến. Bản trích OSM cục bộ có lối đi qua Điện Biên Phủ và Phạm Ngọc Thạch. Thử tiếp từ `10.7603, 106.6823` đến `10.7706, 106.69738`, rồi đổi giờ sang 00:10. Bản đồ nền và thư viện hiển thị trên trình duyệt vẫn cần Internet.
+- **Giới hạn**. Mạng mở rộng đọc trực tiếp các tệp trong `data/hcm_transit`. Mã tuyến trong danh mục có thể đã thay đổi. Chỉ những tuyến khớp được khung chạy mới được đưa vào tìm đường. Dữ liệu không bảo đảm bao phủ mọi tuyến còn hoạt động hay giá vé hiện tại. Xem [nguồn, thuật toán và cấu hình](docs/BAN_DO.md).
+
 ### Bản đồ mạng lưới TP.HCM
 
 Trang **Tra cứu** có bản đồ OpenStreetMap với **176 mã buýt, 341 quan hệ tuyến** và hai chiều Metro số 1. Có thể chọn tuyến và biến thể, xem tọa độ và thứ tự trạm hoặc bật lớp tổng quan. Dữ liệu có sẵn trong `data/osm/`; xem [nguồn, cách lọc và giấy phép](data/osm/README.md).
 
-Trang **Lập hành trình** vẽ nét liền theo hình học tuyến OSM khi ghép được chặng với đường chạy. Nét đứt là đoạn nối trạm minh họa khi hình học chưa khớp hoặc chưa có lối đi bộ. Tính thời gian, giá vé và tìm đường vẫn dựa trên đồ thị đang nạp trong cơ sở dữ liệu.
+Trang **Lập hành trình** vẽ nét liền theo hình học tuyến OSM khi ghép được chặng với đường chạy. Nét đứt là đoạn nối trạm minh họa khi hình học chưa khớp hoặc chưa có lối đi bộ. Chế độ **Ga và trạm quen thuộc** tiếp tục sử dụng đồ thị trong cơ sở dữ liệu để so sánh thời gian, giá vé và số lần chuyển tuyến.
 
 ---
 
