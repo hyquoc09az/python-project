@@ -492,12 +492,25 @@ def render_theme_css(mode: str | None = None) -> None:
     [data-testid="stLinkButton"] > a,
     [data-testid="stPopover"] > div > button {{
         min-height: var(--sg-touch-min) !important;
+        max-width: 100% !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
         font-family: var(--sg-font) !important;
         font-size: var(--sg-body-size) !important;
         font-weight: 600 !important;
         border-radius: 12px !important;
         white-space: nowrap !important;
         transition: background-color 0.15s ease, transform 0.1s ease, border-color 0.15s ease !important;
+    }}
+    div.stButton > button [data-testid="stMarkdownContainer"],
+    div.stButton > button [data-testid="stMarkdownContainer"] p,
+    [data-testid="stFormSubmitButton"] > button [data-testid="stMarkdownContainer"],
+    [data-testid="stFormSubmitButton"] > button [data-testid="stMarkdownContainer"] p {{
+        max-width: 100% !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+        margin: 0 !important;
     }}
 
     div.stButton > button[kind="primary"],
@@ -565,6 +578,11 @@ def render_theme_css(mode: str | None = None) -> None:
     div.stButton > button[kind="tertiary"] *,
     div.stButton > button[data-testid="stBaseButton-tertiary"] * {{
         color: var(--sg-text-secondary) !important;
+    }}
+
+    /* Ẩn dòng 'Press Enter to submit form / apply' mặc định của Streamlit để không đè lên chữ trên mobile */
+    [data-testid="InputInstructions"] {{
+        display: none !important;
     }}
 
     /* Ô nhập liệu & Selectbox tương phản cao cho cả Dark Mode & Easy View */
@@ -786,6 +804,40 @@ def render_theme_css(mode: str | None = None) -> None:
         border: 2px solid var(--sg-brand);
         background: var(--sg-brand-soft);
         color: var(--sg-on-brand-soft);
+    }}
+    .st-key-sg_opt_cards div.stButton > button {{
+        white-space: normal !important;
+        text-align: left !important;
+        justify-content: flex-start !important;
+        align-items: flex-start !important;
+        height: auto !important;
+        padding: 12px 14px !important;
+        border-radius: var(--sg-radius) !important;
+        line-height: 1.4 !important;
+    }}
+    .st-key-sg_opt_cards div.stButton > button [data-testid="stMarkdownContainer"],
+    .st-key-sg_opt_cards div.stButton > button [data-testid="stMarkdownContainer"] p {{
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        text-align: left !important;
+        font-weight: 500 !important;
+    }}
+    .st-key-sg_opt_cards div.stButton > button[kind="primary"],
+    .st-key-sg_opt_cards div.stButton > button[data-testid="stBaseButton-primary"] {{
+        background-color: var(--sg-brand-soft) !important;
+        border: 2px solid var(--sg-brand) !important;
+        color: var(--sg-on-brand-soft) !important;
+    }}
+    .st-key-sg_opt_cards div.stButton > button[kind="primary"] *,
+    .st-key-sg_opt_cards div.stButton > button[data-testid="stBaseButton-primary"] * {{
+        color: var(--sg-on-brand-soft) !important;
+    }}
+    .st-key-sg_opt_cards div.stButton > button[kind="secondary"],
+    .st-key-sg_opt_cards div.stButton > button[data-testid="stBaseButton-secondary"] {{
+        background-color: var(--sg-bg-surface) !important;
+        border: var(--sg-bw) solid var(--sg-border-subtle) !important;
+        color: var(--sg-text-primary) !important;
     }}
 
     .sg-stepper {{

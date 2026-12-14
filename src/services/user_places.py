@@ -75,7 +75,7 @@ def list_favorite_places(engine: Engine, user_id: int) -> list[dict[str, Any]]:
         rows = conn.execute(
             select(favorite_places)
             .where(favorite_places.c.user_id == user_id)
-            .order_by(favorite_places.c.category, favorite_places.c.label)
+            .order_by(favorite_places.c.created_at, favorite_places.c.id)
         ).mappings().all()
     return [dict(r) for r in rows]
 

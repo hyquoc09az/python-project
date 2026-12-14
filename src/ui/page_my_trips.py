@@ -46,6 +46,20 @@ def _fmt_dt(dt: datetime | None) -> str:
     return local.strftime("%d/%m/%Y %H:%M") if local else "—"
 
 
+def _parse_geo_code(code: str | None) -> tuple[float, float] | None:
+    """Giải mã tọa độ được nhúng dạng GEO:lat,lon trong mã điểm của chặng đi bộ tự do."""
+    if not code or not code.startswith("GEO:"):
+        return None
+    try:
+        lat_s, lon_s = code[4:].split(",", 1)
+        lat, lon = float(lat_s), float(lon_s)
+        if -90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0:
+            return lat, lon
+    except (TypeError, ValueError):
+        return None
+    return None
+
+
 def _build_trip_map_option(engine: Engine, trip: dict[str, Any]) -> tuple[dict[str, Any], dict[str, dict[str, Any]]] | None:
     """Khôi phục bản đồ hành trình cho một chuyến đã lưu từ trip_legs và tọa độ mạng lưới."""
     stops_list = list_routable_stops(engine)
@@ -62,6 +76,9 @@ def _build_trip_map_option(engine: Engine, trip: dict[str, Any]) -> tuple[dict[s
     def _pt(code: str | None) -> tuple[float, float] | None:
         if not code:
             return None
+        geo = _parse_geo_code(code)
+        if geo is not None:
+            return geo
         if code in stop_map:
             return float(stop_map[code]["lat"]), float(stop_map[code]["lon"])
         if code in city_points:

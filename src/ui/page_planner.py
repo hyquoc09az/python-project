@@ -329,6 +329,7 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
             advice,
             target_dt,
             selected_opt.get("route_signature") or selected_opt.get("primary_route_code"),
+            include_demo_samples=include_demo_samples,
         )
         if selected_opt["legs"][-1]["end_at"] > target_dt:
             st.warning("Thời gian trên bản đồ dài hơn ước tính từ nhật ký. Hãy dự phòng thêm.")

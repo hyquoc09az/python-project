@@ -4,7 +4,6 @@ from __future__ import annotations
 from datetime import timedelta
 import hashlib
 import math
-from html import escape
 
 import streamlit as st
 from streamlit_folium import st_folium
@@ -31,6 +30,7 @@ from src.services.walking import distance, places
 from src.ui.explain_chart import build_departure_explanation_figure
 from src.ui.itinerary import render_journey, render_ml_coaching_card
 from src.ui.map_view import city_map
+from src.ui.place_search import address_search_box, place_picker_box
 from src.ui.theme import get_theme_mode
 
 
@@ -43,6 +43,18 @@ def _choose(query, label, online, role):
         return None
     return st.selectbox(label, results, format_func=lambda r: r[0],
                         key=f"place_{role}_{hashlib.sha1(query.encode()).hexdigest()[:12]}")
+
+
+def _resolve_point(query_text: str, place_dict: dict | None, label: str, online: bool, role: str):
+    """Dùng ngay tọa độ đã chọn từ thanh tìm kiếm gợi ý nếu khớp văn bản, ngược lại mới dò lại."""
+    if (
+        isinstance(place_dict, dict)
+        and place_dict.get("label") == query_text
+        and place_dict.get("lat") is not None
+        and place_dict.get("lon") is not None
+    ):
+        return (str(place_dict["label"]), (float(place_dict["lat"]), float(place_dict["lon"])))
+    return _choose(query_text, label, online, role)
 
 
 def _label(item):
@@ -58,24 +70,93 @@ def render_address(engine, user, moment, backwards, clock_mode, now):
         _address_result(engine, user, moment, backwards, clock_mode, now)
 
 
-def _swap_addresses():
-    a = st.session_state.get("addr_start", "")
-    b = st.session_state.get("addr_end", "")
-    st.session_state["addr_start"] = b
-    st.session_state["addr_end"] = a
-    if "address_query" in st.session_state:
-        _, _, online = st.session_state["address_query"]
-        if b.strip():
-            st.session_state["address_query"] = (b.strip(), a.strip(), online)
-            st.session_state.pop("address_result", None)
+def _bump_sync() -> None:
+    st.session_state["addr_sync_seq"] = int(st.session_state.get("addr_sync_seq", 0)) + 1
+
+
+def _bump_fp_sync() -> None:
+    st.session_state["fp_sync_seq"] = int(st.session_state.get("fp_sync_seq", 0)) + 1
 
 
 def _apply_history(origin_q: str, dest_q: str | None):
     st.session_state["addr_start"] = origin_q
     st.session_state["addr_end"] = dest_q or ""
+    st.session_state["addr_start_place"] = None
+    st.session_state["addr_end_place"] = None
+    _bump_sync()
     online = bool(st.session_state.get("addr_online", True))
     st.session_state["address_query"] = (origin_q.strip(), (dest_q or "").strip(), online)
     st.session_state.pop("address_result", None)
+    st.session_state.pop("last_recorded_resolved_pair", None)
+
+
+def _render_add_favorite_panel(engine, user_id: int, fav_places: list[dict[str, Any]]) -> None:
+    """Khối thêm và quản lý địa điểm quen thuộc (mở khi bấm 'Thêm địa điểm quen thuộc')."""
+    with st.container(border=True):
+        h_left, h_right = st.columns([5, 1.2], vertical_alignment="center")
+        with h_left:
+            st.markdown("**📍 Thêm địa điểm quen thuộc**")
+        with h_right:
+            if st.button("✕", key="btn_close_fav_panel", help="Đóng", width="stretch"):
+                st.session_state["addr_show_fav_form"] = False
+                st.rerun()
+
+        p_cat = st.radio(
+            "Loại địa điểm",
+            options=["home", "school", "work", "other"],
+            format_func=lambda c: {"home": "🏠 Nhà", "school": "🎓 Trường", "work": "🏢 Công ty", "other": "📍 Khác"}[c],
+            horizontal=True,
+            key="new_fp_cat",
+        )
+        if st.session_state.get("_fp_prev_cat") != p_cat:
+            st.session_state["_fp_prev_cat"] = p_cat
+            _bump_fp_sync()
+
+        default_lbl = {"home": "Nhà", "school": "Trường", "work": "Công ty", "other": ""}[p_cat]
+        fp_submit = place_picker_box(
+            label="Địa chỉ hoặc tọa độ",
+            value=str(st.session_state.get("addr_start", "")),
+            online=bool(st.session_state.get("addr_online", True)),
+            sync_seq=int(st.session_state.get("fp_sync_seq", 0)),
+            favorites=fav_places,
+            category_icons=PLACE_CATEGORY_ICONS,
+            name_value=default_lbl,
+        )
+        if fp_submit is not None and fp_submit.get("seq") != st.session_state.get("_fp_last_submit_seq"):
+            st.session_state["_fp_last_submit_seq"] = fp_submit.get("seq")
+            p_label = str(fp_submit.get("name") if fp_submit.get("name") is not None else default_lbl).strip()
+            p_addr = str(fp_submit.get("text") or "").strip()
+            picked = fp_submit.get("place") if isinstance(fp_submit.get("place"), dict) else None
+            lat_val = float(picked["lat"]) if picked and picked.get("lat") is not None else None
+            lon_val = float(picked["lon"]) if picked and picked.get("lon") is not None else None
+            try:
+                save_favorite_place(
+                    engine,
+                    user_id,
+                    p_label,
+                    p_addr,
+                    category=p_cat,
+                    lat=lat_val,
+                    lon=lon_val,
+                )
+                st.session_state["addr_show_fav_form"] = False
+                st.success(f"Đã lưu '{p_label}'!")
+                st.rerun()
+            except ValueError as exc:
+                st.warning(str(exc))
+
+        if fav_places:
+            st.divider()
+            st.caption("Địa điểm đã lưu")
+            for place in fav_places:
+                icon = PLACE_CATEGORY_ICONS.get(place["category"], "📍")
+                c_name, c_del = st.columns([5, 1.2], vertical_alignment="center")
+                with c_name:
+                    st.caption(f"{icon} **{place['label']}**  \n{place['address_text']}")
+                with c_del:
+                    if st.button("🗑️", key=f"fp_del_{place['id']}", help=f"Xóa {place['label']}", width="stretch"):
+                        delete_favorite_place(engine, user_id, place["id"])
+                        st.rerun()
 
 
 def _address_form(engine, user, backwards: bool):
@@ -86,98 +167,102 @@ def _address_form(engine, user, backwards: bool):
     st.session_state.setdefault("addr_online", prev[2])
     st.session_state.setdefault("addr_payment", "cashless")
     st.session_state.setdefault("addr_travel_mode", "normal")
+    st.session_state.setdefault("addr_sync_seq", 0)
+    st.session_state.setdefault("fp_sync_seq", 0)
+    st.session_state.setdefault("addr_show_fav_form", False)
 
-    st.markdown("#### Bạn muốn đi đâu?")
-    st.caption("Để trống điểm đến nếu chỉ muốn đi bộ ra trạm gần nhất.")
-    with st.form("find_places"):
-        start = st.text_input("Điểm đi", key="addr_start", placeholder="Ví dụ 280 An Dương Vương, Quận 5", max_chars=180)
-        end = st.text_input("Điểm đến (tuỳ chọn)", key="addr_end", placeholder="Ví dụ Chợ Bến Thành", max_chars=180)
-        online = st.checkbox("Tìm địa chỉ và đường đi bộ trực tuyến", key="addr_online")
-        st.caption("Khi bật, địa chỉ được gửi tới Photon và tọa độ tới OSRM FOSSGIS. "
-                   "Tắt để chỉ tra trạm và tọa độ trong máy.")
-        submitted = st.form_submit_button("Tìm trạm và lộ trình", type="primary", width="stretch")
-
-    if submitted:
-        st.session_state["address_query"] = (start.strip(), end.strip(), online)
-        st.session_state.pop("address_result", None)
-        if start.strip():
-            record_search_history(engine, user_id, start.strip(), end.strip() or None)
-
-    act1, act2 = st.columns(2)
-    with act1:
-        st.button("⇅ Đảo chiều", on_click=_swap_addresses, width="stretch")
-    with act2:
-        if "address_query" in st.session_state or submitted:
-            st.button("🗺️ Chọn lại trên bản đồ", on_click=_clear_query, width="stretch")
-        else:
-            st.button("🧹 Xóa ô nhập", on_click=_clear_inputs, width="stretch")
-
-    # Địa điểm yêu thích (Nhà, Trường, Công ty)
     fav_places = list_favorite_places(engine, user_id)
-    if fav_places:
-        st.markdown("**⭐ Địa điểm đã lưu**")
-        for place in fav_places:
-            icon = PLACE_CATEGORY_ICONS.get(place["category"], "📍")
-            c_name, c_from, c_to, c_del = st.columns([3.5, 1.5, 1.5, 0.8])
-            with c_name:
-                st.caption(f"{icon} **{place['label']}**  \n{place['address_text'][:42]}")
-            with c_from:
-                st.button(
-                    "Đi",
-                    key=f"fp_from_{place['id']}",
-                    on_click=_pin_location,
-                    args=("addr_start", place["address_text"]),
-                    help=f"Đặt {place['label']} làm điểm đi",
-                    width="stretch",
-                )
-            with c_to:
-                st.button(
-                    "Đến",
-                    key=f"fp_to_{place['id']}",
-                    on_click=_pin_location,
-                    args=("addr_end", place["address_text"]),
-                    help=f"Đặt {place['label']} làm điểm đến",
-                    width="stretch",
-                )
-            with c_del:
-                if st.button("✕", key=f"fp_del_{place['id']}", help="Xóa địa điểm này"):
-                    delete_favorite_place(engine, user_id, place["id"])
-                    st.rerun()
 
-    with st.expander("➕ Lưu nhanh Nhà / Trường / Công ty"):
-        p_cat = st.selectbox(
-            "Loại địa điểm",
-            options=["home", "school", "work", "other"],
-            format_func=lambda c: {"home": "🏠 Nhà", "school": "🎓 Trường", "work": "🏢 Công ty", "other": "📍 Khác"}[c],
-            key="new_fp_cat",
-        )
-        default_lbl = {"home": "Nhà", "school": "Trường", "work": "Công ty", "other": "Điểm quen"}[p_cat]
-        p_label = st.text_input("Tên gọi", value=default_lbl, key="new_fp_label")
-        p_addr = st.text_input(
-            "Địa chỉ hoặc tọa độ",
-            value=st.session_state.get("addr_start", ""),
-            placeholder="Ví dụ: 280 An Dương Vương, Quận 5",
-            key="new_fp_addr",
-        )
-        if st.button("💾 Lưu địa điểm", key="btn_save_fp", width="stretch"):
-            try:
-                save_favorite_place(engine, user_id, p_label, p_addr, category=p_cat)
-                st.success(f"Đã lưu '{p_label}'!")
-                st.rerun()
-            except ValueError as exc:
-                st.warning(str(exc))
+    if "address_query" in st.session_state:
+        hdr_left, hdr_right = st.columns([3, 2], vertical_alignment="center")
+        with hdr_left:
+            st.markdown("#### Bạn muốn đi đâu?")
+        with hdr_right:
+            st.button("🗺️ Chọn từ bản đồ", on_click=_clear_query, type="tertiary", width="stretch")
+    else:
+        st.markdown("#### Bạn muốn đi đâu?")
+    st.caption("Để trống điểm đến nếu chỉ muốn đi bộ ra trạm gần nhất.")
 
-    # Lịch sử tìm kiếm gần đây
+    submit_payload, draft_payload, swap_payload, toggle_fav_payload = address_search_box(
+        start_value=str(st.session_state.get("addr_start", "")),
+        end_value=str(st.session_state.get("addr_end", "")),
+        online=bool(st.session_state.get("addr_online", True)),
+        sync_seq=int(st.session_state.get("addr_sync_seq", 0)),
+        favorites=fav_places,
+        category_icons=PLACE_CATEGORY_ICONS,
+        start_place=st.session_state.get("addr_start_place"),
+        end_place=st.session_state.get("addr_end_place"),
+    )
+
+    if draft_payload is not None and draft_payload != st.session_state.get("_addr_last_draft"):
+        st.session_state["_addr_last_draft"] = draft_payload
+        if "start" in draft_payload:
+            st.session_state["addr_start"] = str(draft_payload.get("start") or "")
+        if "end" in draft_payload:
+            st.session_state["addr_end"] = str(draft_payload.get("end") or "")
+        if "start_place" in draft_payload:
+            st.session_state["addr_start_place"] = draft_payload.get("start_place")
+        if "end_place" in draft_payload:
+            st.session_state["addr_end_place"] = draft_payload.get("end_place")
+        _bump_fp_sync()
+
+    if swap_payload is not None and swap_payload.get("seq") != st.session_state.get("_addr_last_swap_seq"):
+        st.session_state["_addr_last_swap_seq"] = swap_payload.get("seq")
+        new_start = str(swap_payload.get("start") or "")
+        new_end = str(swap_payload.get("end") or "")
+        st.session_state["addr_start"] = new_start
+        st.session_state["addr_end"] = new_end
+        st.session_state["addr_start_place"] = swap_payload.get("start_place")
+        st.session_state["addr_end_place"] = swap_payload.get("end_place")
+        _bump_fp_sync()
+        if "address_query" in st.session_state and new_start.strip():
+            _, _, q_online = st.session_state["address_query"]
+            st.session_state["address_query"] = (new_start.strip(), new_end.strip(), q_online)
+            st.session_state.pop("address_result", None)
+            st.session_state.pop("last_recorded_resolved_pair", None)
+            st.rerun()
+
+    if toggle_fav_payload is not None and toggle_fav_payload.get("seq") != st.session_state.get("_addr_last_fav_seq"):
+        st.session_state["_addr_last_fav_seq"] = toggle_fav_payload.get("seq")
+        if toggle_fav_payload.get("start") is not None:
+            st.session_state["addr_start"] = str(toggle_fav_payload.get("start") or "")
+            _bump_fp_sync()
+        st.session_state["addr_show_fav_form"] = not bool(st.session_state.get("addr_show_fav_form", False))
+        st.rerun()
+
+    if submit_payload is not None and submit_payload.get("seq") != st.session_state.get("_addr_last_submit_seq"):
+        st.session_state["_addr_last_submit_seq"] = submit_payload.get("seq")
+        start_val = str(submit_payload.get("start") or "").strip()
+        end_val = str(submit_payload.get("end") or "").strip()
+        online_val = bool(submit_payload.get("online", st.session_state.get("addr_online", True)))
+        start_place = submit_payload.get("start_place")
+        end_place = submit_payload.get("end_place")
+
+        st.session_state["addr_start"] = start_val
+        st.session_state["addr_end"] = end_val
+        st.session_state["addr_online"] = online_val
+        st.session_state["addr_start_place"] = start_place
+        st.session_state["addr_end_place"] = end_place
+        st.session_state["address_query"] = (start_val, end_val, online_val)
+        st.session_state.pop("address_result", None)
+        st.session_state.pop("last_recorded_resolved_pair", None)
+        _bump_fp_sync()
+
+    if st.session_state.get("addr_show_fav_form"):
+        _render_add_favorite_panel(engine, user_id, fav_places)
+
+    # Lịch sử tìm kiếm gần đây (cắt ... gọn trong ô bằng CSS, luôn lưu tên vị trí thật)
     history = list_search_history(engine, user_id, limit=5)
     if history:
         with st.expander(f"🕒 Tìm kiếm gần đây ({len(history)})"):
             for item in history:
                 label = item["origin_query"] + (f" → {item['dest_query']}" if item.get("dest_query") else " (ra trạm gần)")
                 st.button(
-                    f"🔁 {label[:65]}",
+                    f"🔁 {label}",
                     key=f"hist_{item['id']}",
                     on_click=_apply_history,
                     args=(item["origin_query"], item.get("dest_query")),
+                    help=label,
                     width="stretch",
                 )
 
@@ -203,41 +288,84 @@ def _address_form(engine, user, backwards: bool):
 
 
 def _clear_query():
-    for key in ("address_query", "address_result", "near_key"):
+    for key in ("address_query", "address_result", "near_key", "last_recorded_resolved_pair"):
         st.session_state.pop(key, None)
 
 
-def _clear_inputs():
-    st.session_state["addr_start"] = ""
-    st.session_state["addr_end"] = ""
-
-
-def _pin_location(field, location):
+def _pin_location(field, location, place=None):
     st.session_state[field] = location
+    st.session_state[f"{field}_place"] = place
+    _bump_sync()
+    _bump_fp_sync()
 
 
-def _render_option_cards(options: list[dict], selected_idx: int) -> None:
-    cols = st.columns(min(len(options), 3))
-    for i, opt in enumerate(options[:3]):
-        cls = "sg-opt-card active" if i == selected_idx else "sg-opt-card"
-        fare_val = opt.get("fare_vnd")
-        fare_txt = "Miễn phí (0 đ)" if fare_val == 0 else (
-            format_fare_display(fare_val) if fare_val is not None else "Tham khảo"
-        )
-        walk_m = opt.get("walk_meters", 0)
-        with cols[i]:
-            st.markdown(
-                f"""
-                <div class="{cls}">
-                    <div style="font-size:13px;font-weight:700">{escape(opt['merged_label'])}</div>
-                    <div style="font-size:1.35rem;font-weight:800;margin-top:3px">{math.ceil(opt['minutes'])} phút</div>
-                    <div style="font-size:13.5px;margin-top:3px;opacity:0.9">
-                        {escape(fare_txt)} · {opt['transfers']} chuyển · 🚶 {walk_m} m
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
+def _render_clickable_option_cards(options: list[dict], opt_state_key: str) -> int:
+    """Hiển thị các thẻ phương án tối ưu cho phép chạm chọn trực tiếp (không cần radio trùng lặp)."""
+    st.markdown("**Chọn phương án tối ưu**")
+    selected_idx = int(st.session_state.get(opt_state_key, 0))
+    if selected_idx >= len(options):
+        selected_idx = 0
+
+    with st.container(key="sg_opt_cards"):
+        cols = st.columns(min(len(options), 3))
+        for i, opt in enumerate(options):
+            fare_val = opt.get("fare_vnd")
+            fare_txt = "Miễn phí (0 đ)" if fare_val == 0 else (
+                format_fare_display(fare_val) if fare_val is not None else "Tham khảo"
             )
+            walk_m = opt.get("walk_meters", 0)
+            is_active = i == selected_idx
+            prefix = "✓ " if is_active else ""
+            card_label = (
+                f"{prefix}**{opt['merged_label']}**  \n"
+                f"**{math.ceil(opt['minutes'])} phút**  \n"
+                f"{fare_txt} · {opt['transfers']} chuyển · 🚶 {walk_m} m"
+            )
+            with cols[i % 3]:
+                if st.button(
+                    card_label,
+                    key=f"{opt_state_key}_card_{i}",
+                    type="primary" if is_active else "secondary",
+                    width="stretch",
+                ):
+                    st.session_state[opt_state_key] = i
+                    st.rerun()
+    return selected_idx
+
+
+def _render_save_planned_trip_button(
+    engine,
+    user: dict,
+    option: dict,
+    origin: tuple,
+    destination: tuple,
+    travel_mode_choice: str,
+    backwards: bool,
+    advice: dict | None = None,
+    key: str = "addr_save_planned_trip",
+) -> None:
+    """Hiển thị nút lưu chuyến dự kiến dùng chung cho cả đi bộ thẳng và hành trình đa phương thức."""
+    if st.button("💾 Lưu chuyến dự kiến", width="stretch", type="primary", key=key):
+        arrival = option["legs"][-1]["end_at"]
+        rec_dep = advice["recommended_departure_at"] if advice is not None else option["departure"]
+        saved = create_planned_trip(
+            engine,
+            user["id"],
+            option,
+            None,
+            origin[0][:110],
+            None,
+            destination[0][:110],
+            travel_mode=travel_mode_choice if backwards else "normal",
+            day_type=classify_day_type(arrival),
+            target_arrival_at=arrival,
+            recommended_departure_at=rec_dep,
+            deduplicate=True,
+        )
+        if saved.get("already_existed"):
+            st.info(f"Chuyến dự kiến #{saved['id']} đã có trong Chuyến của tôi.")
+        else:
+            st.success(f"Chuyến #{saved['id']} đã có trong Chuyến của tôi.")
 
 
 def _address_result(engine, user, moment, backwards, clock_mode, now):
@@ -264,10 +392,46 @@ def _address_result(engine, user, moment, backwards, clock_mode, now):
     payment_method = st.session_state.get("addr_payment", "cashless")
     travel_mode_choice = st.session_state.get("addr_travel_mode", "normal")
 
-    origin = _choose(start, "Chọn điểm đi", online, "from")
-    destination = _choose(end, "Chọn điểm đến", online, "to") if end else None
+    origin = _resolve_point(
+        start,
+        st.session_state.get("addr_start_place"),
+        "Chọn điểm đi",
+        online,
+        "from",
+    )
+    destination = (
+        _resolve_point(
+            end,
+            st.session_state.get("addr_end_place"),
+            "Chọn điểm đến",
+            online,
+            "to",
+        )
+        if end
+        else None
+    )
     if not origin or (end and not destination):
         return
+
+    resolved_pair = (origin[0], destination[0] if destination else None)
+    if st.session_state.get("last_recorded_resolved_pair") != resolved_pair:
+        record_search_history(engine, int(user["id"]), origin[0], destination[0] if destination else None)
+        st.session_state["last_recorded_resolved_pair"] = resolved_pair
+        changed_names = False
+        if start != origin[0]:
+            st.session_state["addr_start"] = origin[0]
+            st.session_state["addr_start_place"] = {"label": origin[0], "lat": origin[1][0], "lon": origin[1][1]}
+            changed_names = True
+        if destination and end != destination[0]:
+            st.session_state["addr_end"] = destination[0]
+            st.session_state["addr_end_place"] = {"label": destination[0], "lat": destination[1][0], "lon": destination[1][1]}
+            changed_names = True
+        if changed_names:
+            st.session_state["address_query"] = (origin[0], destination[0] if destination else "", online)
+            _bump_sync()
+            _bump_fp_sync()
+            st.rerun()
+
     if destination and distance(origin[1], destination[1]) < 5:
         st.info("Hai điểm gần như trùng nhau. Hãy chọn địa điểm khác.")
         return
@@ -282,8 +446,22 @@ def _address_result(engine, user, moment, backwards, clock_mode, now):
         if error or not options:
             st.warning(error or "Không tạo được lộ trình đi bộ.")
             return
+        w_opt = options[0]
+        if w_opt["legs"][0]["start_at"] < now:
+            st.warning("Bạn cần xuất phát sớm hơn giờ hiện tại. Vui lòng chọn giờ đến muộn hơn.")
+            return
         st.success(f"🚶 Hai địa điểm chỉ cách nhau khoảng **{round(straight_m)} m** — đi bộ thẳng nhanh hơn và tiết kiệm 0 đ!")
-        render_journey(options[0])
+        render_journey(w_opt)
+        _render_save_planned_trip_button(
+            engine,
+            user,
+            w_opt,
+            origin,
+            destination,
+            travel_mode_choice,
+            backwards,
+            key="addr_save_walk_close",
+        )
         return
 
     # Không gọi lại dịch vụ khi bấm lưu, chọn trạm hoặc mở chi tiết.
@@ -315,6 +493,16 @@ def _address_result(engine, user, moment, backwards, clock_mode, now):
                     f"gợi ý **đi bộ thẳng** ({w_opt['walk_meters']} m · ~{math.ceil(w_opt['minutes'])} phút){extra}"
                 )
                 render_journey(w_opt)
+                _render_save_planned_trip_button(
+                    engine,
+                    user,
+                    w_opt,
+                    origin,
+                    destination,
+                    travel_mode_choice,
+                    backwards,
+                    key="addr_save_walk_night",
+                )
                 return
         extra = f" Gợi ý: **{hint}**." if hint else ""
         st.warning(
@@ -400,19 +588,10 @@ def _address_result(engine, user, moment, backwards, clock_mode, now):
         st.warning(error or "Không tìm được lộ trình phù hợp.")
         return
 
-    # So sánh nhiều phương án dưới dạng thẻ + radio chọn
+    # So sánh nhiều phương án bằng thẻ chữ nhật chạm chọn trực tiếp
     if len(options) > 1:
-        opt_idx = st.radio(
-            "So sánh các phương án tối ưu",
-            options=list(range(len(options))),
-            horizontal=True,
-            key=f"addr_opt_{hashlib.sha1(repr(selection).encode()).hexdigest()[:10]}",
-            format_func=lambda i: (
-                f"{options[i]['merged_label']} — {math.ceil(options[i]['minutes'])}p | "
-                f"{format_fare_display(options[i].get('fare_vnd'))} | {options[i]['transfers']} chuyển"
-            ),
-        )
-        _render_option_cards(options, opt_idx)
+        opt_state_key = f"addr_opt_{hashlib.sha1(repr(selection).encode()).hexdigest()[:10]}"
+        opt_idx = _render_clickable_option_cards(options, opt_state_key)
         option = options[opt_idx]
     else:
         option = options[0]
@@ -452,27 +631,16 @@ def _address_result(engine, user, moment, backwards, clock_mode, now):
 
     if destination:
         st.caption("Giá vé ước tính theo bảng giá Metro 1 (QĐ 5327) và bảng vé buýt công cộng (`route_info.csv`).")
-        if st.button("💾 Lưu chuyến dự kiến", width="stretch", type="primary"):
-            arrival = option["legs"][-1]["end_at"]
-            rec_dep = advice["recommended_departure_at"] if advice is not None else option["departure"]
-            saved = create_planned_trip(
-                engine,
-                user["id"],
-                option,
-                None,
-                origin[0][:110],
-                None,
-                destination[0][:110],
-                travel_mode=travel_mode_choice if backwards else "normal",
-                day_type=classify_day_type(arrival),
-                target_arrival_at=arrival,
-                recommended_departure_at=rec_dep,
-                deduplicate=True,
-            )
-            if saved.get("already_existed"):
-                st.info(f"Chuyến dự kiến #{saved['id']} đã có trong Chuyến của tôi.")
-            else:
-                st.success(f"Chuyến #{saved['id']} đã có trong Chuyến của tôi.")
+        _render_save_planned_trip_button(
+            engine,
+            user,
+            option,
+            origin,
+            destination,
+            travel_mode_choice,
+            backwards,
+            advice=advice,
+        )
 
         if advice is not None:
             with st.expander("🎯 Vì sao chọn giờ xuất phát này?"):

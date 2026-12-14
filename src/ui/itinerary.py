@@ -21,9 +21,25 @@ from src.ui.theme import (
 )
 
 
-def render_ml_coaching_card(engine, user_id: int, advice: dict, target_dt, route_key: str | None) -> None:
+def render_ml_coaching_card(
+    engine,
+    user_id: int,
+    advice: dict,
+    target_dt,
+    route_key: str | None,
+    include_demo_samples: bool | None = None,
+) -> None:
     """Hiển thị thẻ gợi ý xuất phát thông minh kết hợp lịch sử (P50/P90) và Học máy (Ridge Regression)."""
-    df_user = load_user_trips_df(engine, user_id)
+    use_demo = (
+        bool(advice.get("includes_demo_samples", True))
+        if include_demo_samples is None
+        else bool(include_demo_samples)
+    )
+    df_user = load_user_trips_df(
+        engine,
+        user_id,
+        data_source=None if use_demo else "real",
+    )
     ml_info = predict_trip_duration(df_user, route_key or "", advice.get("recommended_departure_at"))
 
     dep_str = advice["recommended_departure_str"]

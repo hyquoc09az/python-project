@@ -17,6 +17,8 @@ from scripts.setup_demo import seed_demo_data
 from src.db import DEFAULT_TZ, get_engine
 from src.services.auth import authenticate_user
 from src.services.trip_manager import list_trips
+from src.services.user_places import list_favorite_places, list_search_history
+from src.ui.page_my_trips import _build_trip_map_option
 from src.ui.page_planner import _default_target_date
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -148,21 +150,119 @@ class AppUITests(unittest.TestCase):
         self.assertTrue(any("ngoài khung" in x.value for x in at.markdown))
         self.assertFalse(any("Lưu chuyến dự kiến" in b.label for b in at.button))
 
+    def _submit_address(
+        self,
+        at: AppTest,
+        start: str,
+        end: str = "",
+        online: bool = False,
+        start_place: dict | None = None,
+        end_place: dict | None = None,
+        seq: int = 1,
+    ) -> None:
+        at.session_state["addr_search_box"] = {
+            "draft": None,
+            "submit": {
+                "start": start,
+                "end": end,
+                "start_place": start_place,
+                "end_place": end_place,
+                "online": online,
+                "seq": seq,
+            },
+        }
+        at.run()
+
     @patch("src.ui.page_planner.now_vn", return_value=datetime(2026, 12, 14, 8, tzinfo=DEFAULT_TZ))
     def test_address_walk_and_save(self, _now):
         at = self._login("hoang", "hoang123")
-        at.text_input[0].set_value("10.7603, 106.6823")
-        at.checkbox[0].set_value(False)
-        next(b for b in at.button if b.label == "Tìm trạm và lộ trình").click().run()
+        self._submit_address(at, "10.7603, 106.6823", "", online=False, seq=1)
         self.assertFalse(at.exception, at.exception)
         self.assertTrue(any(s.label == "Đi bộ tới" for s in at.selectbox))
         self.assertTrue(any("đường thẳng" in w.value for w in at.warning))
-        at.text_input[1].set_value("10.7706, 106.69738")
-        next(b for b in at.button if b.label == "Tìm trạm và lộ trình").click().run()
+
+        self._submit_address(at, "10.7603, 106.6823", "10.7706, 106.69738", online=False, seq=2)
         self.assertFalse(at.exception, at.exception)
+        self.assertFalse(any(r.label == "So sánh các phương án tối ưu" for r in at.radio))
+
+        # Kiểm tra bấm chọn trực tiếp bằng các thẻ chữ nhật nếu có nhiều hơn 1 phương án
+        card_btns = [b for b in at.button if "phút**" in b.label]
+        if len(card_btns) > 1:
+            card_btns[1].click().run()
+            self.assertFalse(at.exception, at.exception)
+
         next(b for b in at.button if "Lưu chuyến dự kiến" in b.label).click().run()
         self.assertFalse(at.exception, at.exception)
         self.assertTrue(at.success)
+
+    @patch("src.ui.page_planner.now_vn", return_value=datetime(2026, 12, 14, 8, tzinfo=DEFAULT_TZ))
+    def test_ui_address_real_name_history_and_favorite_picker(self, _now) -> None:
+        at = self._login("hoang", "hoang123")
+        self._submit_address(at, "280 an duong vuong", "ben xe buyt sai gon", online=False, seq=10)
+        self.assertFalse(at.exception, at.exception)
+
+        hoang = authenticate_user(self.engine, "hoang", "hoang123")
+        assert hoang is not None
+        hist = list_search_history(self.engine, hoang["id"], limit=5)
+        self.assertTrue(hist)
+        # Ô tìm kiếm gần đây phải nhận tên vị trí thật đã phân giải chứ không giữ nguyên chuỗi thô
+        self.assertNotEqual(hist[0]["origin_query"], "280 an duong vuong")
+        self.assertIn("Trạm", hist[0]["origin_query"])
+
+        # Kiểm tra nút đảo chiều cạnh bên từ component
+        at.session_state["addr_search_box"] = {
+            "draft": None,
+            "swap": {
+                "start": hist[0]["dest_query"],
+                "end": hist[0]["origin_query"],
+                "start_place": None,
+                "end_place": None,
+                "seq": 55,
+            },
+        }
+        at.run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertEqual(at.session_state["addr_start"], hist[0]["dest_query"])
+
+        # Bấm pill 'Thêm địa điểm quen thuộc' rồi lưu nhanh từ place_picker_box kèm tọa độ thật
+        at.session_state["addr_search_box"] = {
+            "draft": None,
+            "toggle_fav": {"start": at.session_state["addr_start"], "seq": 88},
+        }
+        at.run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertTrue(at.session_state["addr_show_fav_form"])
+
+        # Chọn loại 'Khác' và tự nhập tên địa điểm tùy chỉnh
+        at.radio(key="new_fp_cat").set_value("other").run()
+        self.assertFalse(at.exception, at.exception)
+
+        at.session_state["new_fp_addr_box"] = {
+            "draft": None,
+            "submit": {
+                "name": "Đại học Sư phạm",
+                "text": "Trường Đại học Sư phạm TP.HCM, 280 An Dương Vương, Quận 5",
+                "place": {
+                    "label": "Trường Đại học Sư phạm TP.HCM, 280 An Dương Vương, Quận 5",
+                    "lat": 10.7613,
+                    "lon": 106.6822,
+                },
+                "seq": 99,
+            },
+        }
+        at.run()
+        self.assertFalse(at.exception, at.exception)
+        fps = list_favorite_places(self.engine, hoang["id"])
+        self.assertTrue(any(fp["label"] == "Đại học Sư phạm" and fp["lat"] is not None for fp in fps))
+
+        # Mở lại bảng quản lý địa điểm đã lưu -> không còn nút Đi/Đến hay câu '(theo thứ tự...)'
+        at.session_state["addr_search_box"] = {
+            "draft": None,
+            "toggle_fav": {"start": at.session_state["addr_start"], "seq": 101},
+        }
+        at.run()
+        self.assertFalse(any(b.label in ("Đi", "Đến") for b in at.button))
+        self.assertFalse(any("theo thứ tự" in c.value for c in at.caption))
 
     def test_ui_dashboard_and_lookup_render(self) -> None:
         at = self._login("huy", "huy123")
@@ -208,13 +308,49 @@ class AppUITests(unittest.TestCase):
     @patch("src.ui.page_planner.now_vn", return_value=datetime(2026, 12, 14, 0, 10, tzinfo=DEFAULT_TZ))
     def test_ui_night_walk_600m_allowed(self, _now) -> None:
         at = self._login("hoang", "hoang123")
-        at.text_input[0].set_value("10.77060, 106.69738")
-        at.text_input[1].set_value("10.77600, 106.69738")
-        at.checkbox[0].set_value(False)
-        next(b for b in at.button if b.label == "Tìm trạm và lộ trình").click().run()
+        self._submit_address(at, "10.77060, 106.69738", "10.77600, 106.69738", online=False, seq=3)
         self.assertFalse(at.exception, at.exception)
         self.assertTrue(any("đi bộ thẳng" in info.value.lower() for info in at.info))
         self.assertFalse(any("Chưa có trạm đang khai thác" in w.value for w in at.warning))
+        save_btn = next(b for b in at.button if "Lưu chuyến dự kiến" in b.label)
+        save_btn.click().run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertTrue(at.success)
+
+        hoang = authenticate_user(self.engine, "hoang", "hoang123")
+        assert hoang is not None
+        latest_planned = list_trips(self.engine, hoang["id"], status="planned", limit=1)[0]
+        self.assertIsNotNone(_build_trip_map_option(self.engine, latest_planned))
+
+    @patch("src.ui.page_planner.now_vn", return_value=datetime(2026, 12, 14, 8, 30, tzinfo=DEFAULT_TZ))
+    def test_ui_close_walk_450m_can_save_and_restore_map(self, _now) -> None:
+        at = self._login("hoang", "hoang123")
+        self._submit_address(at, "10.77060, 106.69738", "10.77160, 106.69738", online=False, seq=4)
+        self.assertFalse(at.exception, at.exception)
+        self.assertTrue(any("đi bộ thẳng" in s.value.lower() for s in at.success))
+
+        save_btn = next(b for b in at.button if "Lưu chuyến dự kiến" in b.label)
+        save_btn.click().run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertTrue(any("đã có trong Chuyến của tôi" in s.value for s in at.success))
+
+        hoang = authenticate_user(self.engine, "hoang", "hoang123")
+        assert hoang is not None
+        latest_planned = list_trips(self.engine, hoang["id"], status="planned", limit=1)[0]
+        self.assertIsNotNone(_build_trip_map_option(self.engine, latest_planned))
+
+    @patch("src.ui.page_planner.now_vn", return_value=datetime(2026, 12, 14, 6, 0, tzinfo=DEFAULT_TZ))
+    def test_ui_planner_unchecking_demo_samples_updates_coaching_card(self, _now) -> None:
+        at = self._login("huy", "huy123")
+        at.segmented_control[0].set_value("Ga và trạm quen thuộc")
+        at.radio(key="planner_clock").set_value("Đến trước").run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertTrue(any("Ridge" in m.value for m in at.markdown))
+
+        demo_chk = next(c for c in at.checkbox if "dữ liệu mẫu minh họa" in c.label)
+        demo_chk.set_value(False).run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertFalse(any("Ridge" in m.value for m in at.markdown))
 
     def test_ui_adaptive_theme_modes_switching(self) -> None:
         at = self._login("huy", "huy123")

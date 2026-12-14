@@ -7,6 +7,7 @@ import json
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 from sqlalchemy import event, update
 
@@ -35,7 +36,9 @@ from src.services.trip_manager import (
     start_trip,
     update_trip,
 )
-from src.ui.itinerary import _walk_step_icon
+from src.ui.itinerary import _walk_step_icon, render_ml_coaching_card
+from src.ui.map_view import build_route_map
+from src.ui.page_my_trips import _build_trip_map_option, _parse_geo_code
 from src.ui.theme import (
     DESIGN_TOKENS,
     get_tokens,
@@ -261,10 +264,12 @@ class ReviewFixesAndUpgradesTests(unittest.TestCase):
         hoang = authenticate_user(self.engine, "hoang", "hoang123")
         assert huy is not None and hoang is not None
 
-        # Favorite places + user isolation
-        p1 = save_favorite_place(self.engine, huy["id"], "Nhà", "Bến tàu thủy Bình An", category="home")
+        # Favorite places + user isolation + chronological order (trước tới sau)
+        p1 = save_favorite_place(self.engine, huy["id"], "Công ty", "Quận 1", category="work")
+        save_favorite_place(self.engine, huy["id"], "Nhà", "Bến tàu thủy Bình An", category="home")
         save_favorite_place(self.engine, huy["id"], "Trường", "280 An Dương Vương, Quận 5", category="school")
-        self.assertEqual(len(list_favorite_places(self.engine, huy["id"])), 2)
+        favs = list_favorite_places(self.engine, huy["id"])
+        self.assertEqual([f["label"] for f in favs], ["Công ty", "Nhà", "Trường"])
         self.assertEqual(len(list_favorite_places(self.engine, hoang["id"])), 0)
         with self.assertRaises(PermissionError):
             delete_favorite_place(self.engine, hoang["id"], p1["id"])
@@ -506,6 +511,74 @@ class ReviewFixesAndUpgradesTests(unittest.TestCase):
         self.assertIn(">E<", badge)
         self.assertEqual(get_tokens("easyViewHighContrast")["ergo"]["touchTargetMin"], "60px")
         self.assertEqual(DESIGN_TOKENS["themeName"], "Urban Eco-Wayfinding (VN Transit)")
+
+    def test_ml_coaching_card_respects_include_demo_samples(self) -> None:
+        seed_demo_data(self.engine)
+        huy = authenticate_user(self.engine, "huy", "huy123")
+        assert huy is not None
+        target_dt = datetime(2026, 12, 14, 7, 30, tzinfo=DEFAULT_TZ)
+        advice = {
+            "recommended_departure_at": datetime(2026, 12, 14, 6, 56, tzinfo=DEFAULT_TZ),
+            "recommended_departure_str": "06:56",
+            "chosen_minutes": 34.0,
+            "travel_mode": "normal",
+            "metric_name": "Trung vị (P50)",
+            "buffer_minutes": 0.0,
+            "includes_demo_samples": True,
+        }
+        rendered_html: list[str] = []
+        with patch("src.ui.itinerary.st.markdown", side_effect=lambda body, **_kw: rendered_html.append(body)):
+            # Khi tính cả dữ liệu mẫu (12 chuyến demo) -> hiển thị dòng Ridge và số chuyến gần nhất
+            render_ml_coaching_card(
+                self.engine, huy["id"], advice, target_dt, "B153_BINH_AN_DI->M1-01|153_DI+M1", include_demo_samples=True
+            )
+            self.assertIn("Ridge", rendered_html[-1])
+
+            # Khi tắt dữ liệu mẫu -> user huy chưa có chuyến 'real' hoàn tất -> không dùng demo_sample
+            render_ml_coaching_card(
+                self.engine, huy["id"], advice, target_dt, "B153_BINH_AN_DI->M1-01|153_DI+M1", include_demo_samples=False
+            )
+            self.assertNotIn("Ridge", rendered_html[-1])
+            self.assertNotIn("đến trễ", rendered_html[-1])
+
+    def test_direct_walk_and_address_trip_persist_and_restore_map(self) -> None:
+        user = create_user(self.engine, "u_walkmap", "Walk Map", "pass1234")
+        a = ("Điểm đi tự do", (10.77060, 106.69738))
+        b = ("Điểm đến tự do", (10.77260, 106.69838))
+        moment = datetime(2026, 12, 14, 8, 30, tzinfo=DEFAULT_TZ)
+        opts, err = plan_options(a, b, [], [], moment, backwards=False, online=False)
+        self.assertIsNone(err)
+        self.assertTrue(opts[0]["is_direct_walk"])
+
+        saved = create_planned_trip(
+            self.engine,
+            user["id"],
+            opts[0],
+            None,
+            a[0],
+            None,
+            b[0],
+            target_arrival_at=opts[0]["legs"][-1]["end_at"],
+            recommended_departure_at=opts[0]["departure"],
+            deduplicate=True,
+        )
+        self.assertEqual(len(saved["legs"]), 1)
+        self.assertIsNotNone(_parse_geo_code(saved["legs"][0]["from_stop_code"]))
+        self.assertIsNotNone(_parse_geo_code(saved["legs"][0]["to_stop_code"]))
+
+        restored = _build_trip_map_option(self.engine, saved)
+        self.assertIsNotNone(restored)
+        m_opt, m_stops = restored
+        self.assertEqual(len(m_opt["legs"]), 1)
+        self.assertEqual(len(m_opt["legs"][0]["coordinates"]), 2)
+        fmap = build_route_map(m_opt, m_stops)
+        self.assertIn("Điểm đi tự do", fmap.get_root().render())
+
+        # Nhân bản chuyến đi bộ -> vẫn giữ nguyên tọa độ GEO để vẽ bản đồ
+        cloned = clone_trip_as_planned(self.engine, user["id"], saved["id"])
+        restored_clone = _build_trip_map_option(self.engine, cloned)
+        self.assertIsNotNone(restored_clone)
+        self.assertEqual(len(restored_clone[0]["legs"]), 1)
 
 
 if __name__ == "__main__":

@@ -102,7 +102,7 @@ def places(query, online=True):
     found, note = [], None
     if online:
         try:
-            records = _get(GEOCODER, (("q", query), ("bbox", "106,10,107.7,11.6"),
+            records = _get(GEOCODER, (("q", query), ("lang", "default"), ("bbox", "106.35,10.35,107.05,11.16"),
                                       ("lat", "10.78"), ("lon", "106.69"), ("limit", 6)))
             for item in records["features"]:
                 lon, lat = item["geometry"]["coordinates"]

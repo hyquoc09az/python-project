@@ -193,6 +193,23 @@ def _attach_legs(conn, trip_row: dict[str, Any]) -> dict[str, Any]:
     return trip_row
 
 
+def _encode_leg_stop_code(code: Any, coords: Any, coord_index: int) -> str | None:
+    """Giữ mã trạm thật; nếu là điểm tự do ('A'/'B'/None) và có tọa độ thì mã hóa GEO:lat,lon."""
+    clean = str(code).strip() if code is not None else ""
+    if clean and clean not in ("A", "B"):
+        return clean
+    if isinstance(coords, (list, tuple)) and coords:
+        try:
+            pt = coords[coord_index]
+            if isinstance(pt, (list, tuple)) and len(pt) >= 2:
+                lat, lon = float(pt[0]), float(pt[1])
+                if -90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0:
+                    return f"GEO:{lat:.6f},{lon:.6f}"
+        except (TypeError, ValueError, IndexError):
+            pass
+    return clean or None
+
+
 def _insert_legs(conn, trip_id: int, legs: list[dict[str, Any]] | None) -> None:
     if not legs:
         return
@@ -201,15 +218,18 @@ def _insert_legs(conn, trip_id: int, legs: list[dict[str, Any]] | None) -> None:
         mode = str(leg.get("mode", "bus")).lower()
         if mode not in ("walk", "bus", "metro"):
             mode = "bus"
+        coords = leg.get("coordinates")
+        from_code = _encode_leg_stop_code(leg.get("from_stop_code"), coords, 0)
+        to_code = _encode_leg_stop_code(leg.get("to_stop_code"), coords, -1)
         leg_payloads.append(
             {
                 "trip_id": trip_id,
                 "leg_order": int(leg.get("leg_order", idx)),
                 "mode": mode,
                 "route_code": leg.get("route_code"),
-                "from_stop_code": leg.get("from_stop_code"),
+                "from_stop_code": from_code,
                 "from_stop_name": str(leg.get("from_stop_name") or leg.get("from_stop_code") or "Điểm đi"),
-                "to_stop_code": leg.get("to_stop_code"),
+                "to_stop_code": to_code,
                 "to_stop_name": str(leg.get("to_stop_name") or leg.get("to_stop_code") or "Điểm đến"),
                 "planned_minutes": float(leg["planned_minutes"]) if leg.get("planned_minutes") is not None else None,
                 "wait_minutes": float(leg["wait_minutes"]) if leg.get("wait_minutes") is not None else None,
