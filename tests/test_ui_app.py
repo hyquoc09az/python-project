@@ -15,7 +15,7 @@ from streamlit.testing.v1 import AppTest
 
 from scripts.setup_demo import seed_demo_data
 from src.db import DEFAULT_TZ, get_engine
-from src.services.auth import authenticate_user
+from src.services.auth import authenticate_user, create_session_token
 from src.services.trip_manager import list_trips
 from src.services.user_places import list_favorite_places, list_search_history
 from src.ui.page_my_trips import _build_trip_map_option
@@ -127,7 +127,7 @@ class AppUITests(unittest.TestCase):
 
     def test_ui_my_trips_manual_planned_flash_and_scroll(self) -> None:
         at = self._login("hoang", "hoang123")
-        at.radio[0].set_value("my_trips").run()
+        at.sidebar.radio[0].set_value("my_trips").run()
         self.assertEqual(len(at.exception), 0, at.exception)
 
         num_inputs_completed = len(at.number_input)
@@ -267,11 +267,11 @@ class AppUITests(unittest.TestCase):
     def test_ui_dashboard_and_lookup_render(self) -> None:
         at = self._login("huy", "huy123")
 
-        at.radio[0].set_value("dashboard").run()
+        at.sidebar.radio[0].set_value("dashboard").run()
         self.assertEqual(len(at.exception), 0, at.exception)
         self.assertGreaterEqual(len(at.metric), 4)
 
-        at.radio[0].set_value("lookup").run()
+        at.sidebar.radio[0].set_value("lookup").run()
         self.assertEqual(len(at.exception), 0, at.exception)
         labels = [s.label for s in at.selectbox]
         self.assertIn("Chiều hoặc biến thể", labels)
@@ -288,7 +288,7 @@ class AppUITests(unittest.TestCase):
 
         # Kiểm tra luồng UI Chuyến của tôi: tạo dự kiến -> bắt đầu -> hoàn tất với chờ 0 phút
         at = self._login("hoang", "hoang123")
-        at.radio[0].set_value("my_trips").run()
+        at.sidebar.radio[0].set_value("my_trips").run()
         self.assertEqual(len(at.exception), 0, at.exception)
 
         start_btn = [b for b in at.button if b.label == "▶️ Bắt đầu chuyến ngay"][0]
@@ -354,19 +354,47 @@ class AppUITests(unittest.TestCase):
 
     def test_ui_adaptive_theme_modes_switching(self) -> None:
         at = self._login("huy", "huy123")
-        # Chuyển sang Tối Dịu Mắt
-        dark_btn = next(b for b in at.button if b.label == "🌙 Tối Dịu Mắt")
-        dark_btn.click().run()
+        # Chuyển sang Tối Dịu Mắt qua dropdown thu gọn
+        theme_box = next(s for s in at.selectbox if s.label == "Chế độ hiển thị")
+        theme_box.set_value("nightCommuteDark").run()
         self.assertFalse(at.exception, at.exception)
         self.assertEqual(at.session_state["ui_theme_mode"], "nightCommuteDark")
         self.assertTrue(any("#0D1317" in m.value for m in at.markdown))
 
         # Chuyển sang Chế độ Gọn & Rõ (AAA · 60px touch target)
-        easy_btn = next(b for b in at.button if b.label == "🔆 Gọn & Rõ")
-        easy_btn.click().run()
+        theme_box = next(s for s in at.selectbox if s.label == "Chế độ hiển thị")
+        theme_box.set_value("easyViewHighContrast").run()
         self.assertFalse(at.exception, at.exception)
         self.assertEqual(at.session_state["ui_theme_mode"], "easyViewHighContrast")
         self.assertTrue(any("60px" in m.value for m in at.markdown))
+
+    def test_ui_f5_restores_login_for_30_days_and_logout_prevents_auto_login(self) -> None:
+        huy = authenticate_user(self.engine, "huy", "huy123")
+        assert huy is not None
+        tok = create_session_token(self.engine, huy["id"])
+        assert tok is not None
+
+        # 1. Mô phỏng F5 khi trình duyệt có sẵn cookie sg_auth_token -> vào thẳng app không cần đăng nhập lại
+        with patch("src.ui.auth_widget._cookie_token", return_value=tok):
+            at = AppTest.from_file(str(ROOT_DIR / "app.py"), default_timeout=20)
+            at.run()
+            self.assertFalse(at.exception, at.exception)
+            self.assertEqual(at.session_state["auth_user_id"], huy["id"])
+            self.assertTrue(any("huy" in c.value for c in at.caption))
+
+            # Bấm Đăng xuất -> phải thoát hẳn kể cả khi cookie cũ chưa kịp xóa trước rerun
+            logout_btn = next(b for b in at.button if b.label == "Đăng xuất")
+            logout_btn.click().run()
+            self.assertFalse(at.exception, at.exception)
+            self.assertNotIn("auth_user_id", at.session_state)
+            self.assertTrue(at.session_state["auth_logged_out"])
+
+        # 2. Mô phỏng trường hợp không có cookie nhưng localStorage còn token -> tự khôi phục đăng nhập
+        at2 = AppTest.from_file(str(ROOT_DIR / "app.py"), default_timeout=20)
+        at2.session_state["auth_persist_bridge"] = {"token": tok}
+        at2.run()
+        self.assertFalse(at2.exception, at2.exception)
+        self.assertEqual(at2.session_state["auth_user_id"], huy["id"])
 
 
 if __name__ == "__main__":

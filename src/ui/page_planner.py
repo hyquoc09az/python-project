@@ -28,6 +28,7 @@ from src.services.service_hours import check_legs
 from src.ui.address_planner import render_address
 from src.ui.itinerary import render_journey, render_ml_coaching_card
 from src.ui.searchable_select import searchable_select
+from src.ui.theme import get_tokens
 
 
 @st.cache_resource
@@ -79,9 +80,70 @@ def _default_target_date(engine: Engine, user_id: int) -> tuple[date, bool]:
     return today, False
 
 
+_LIVE_CLOCK_COMPONENT: Any = (
+    st.components.v2.component(
+        "saigon_live_clock",
+        html='<div class="sg-live-clock"></div>',
+        css="""
+        .sg-live-clock {
+            font-family: var(--lc-font, 'Be Vietnam Pro', sans-serif);
+            font-size: var(--lc-size, 14px);
+            color: var(--lc-color, #475569);
+            font-variant-numeric: tabular-nums;
+            line-height: 1.45;
+            padding: 2px 0;
+        }
+        """,
+        js="""
+        export default function(component) {
+            const { data, parentElement } = component;
+            const el = parentElement.querySelector(".sg-live-clock");
+            if (!el) return;
+            const theme = data?.theme || {};
+            Object.entries(theme).forEach(([k, v]) => el.style.setProperty(k, v));
+
+            const fmt = new Intl.DateTimeFormat("en-GB", {
+                timeZone: "Asia/Ho_Chi_Minh",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+                hour12: false,
+            });
+            function tick() {
+                el.textContent = "Hôm nay · " + fmt.format(new Date()) + " giờ TP.HCM";
+            }
+            tick();
+            const timer = setInterval(tick, 1000);
+            return () => clearInterval(timer);
+        }
+        """,
+    )
+    if (hasattr(st, "components") and hasattr(st.components, "v2"))
+    else None
+)
+
+
+def _render_live_clock(now: datetime, suffix: str) -> None:
+    if _LIVE_CLOCK_COMPONENT is not None:
+        tk = get_tokens()
+        _LIVE_CLOCK_COMPONENT(
+            key=f"live_clock_{suffix}",
+            data={
+                "theme": {
+                    "--lc-font": tk["font"],
+                    "--lc-size": tk["scale"]["caption"]["size"],
+                    "--lc-color": tk["colors"]["textMuted"],
+                }
+            },
+            width="stretch",
+        )
+    else:
+        st.caption(f"Hôm nay · {now:%H:%M:%S} giờ TP.HCM")
+
+
 def _journey_time(clock, now, default_date, arrival, suffix):
     if clock == "Đi ngay":
-        st.caption(f"Hôm nay · {now:%H:%M} giờ TP.HCM")
+        _render_live_clock(now, suffix)
         return now
     left, right = st.columns(2)
     coming = now + timedelta(minutes=30)

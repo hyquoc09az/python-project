@@ -6,6 +6,10 @@ import hashlib
 import hmac
 import os
 import secrets
+import tempfile
+import time
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import Engine, select
@@ -13,6 +17,25 @@ from sqlalchemy import Engine, select
 from src.db import now_vn, users
 
 PBKDF2_ITERATIONS = 120_000
+SESSION_TTL_SECONDS = 30 * 24 * 60 * 60  # 30 ngày
+
+
+@lru_cache(maxsize=1)
+def _get_session_secret() -> str:
+    env_secret = os.environ.get("AUTH_SESSION_SECRET", "").strip()
+    if env_secret:
+        return env_secret
+    secret_file = Path(tempfile.gettempdir()) / "saigon_green_commute_session.key"
+    try:
+        if secret_file.is_file():
+            existing = secret_file.read_text(encoding="utf-8").strip()
+            if existing:
+                return existing
+        generated = secrets.token_hex(32)
+        secret_file.write_text(generated, encoding="utf-8")
+        return generated
+    except OSError:
+        return "saigon_green_commute_local_fallback_key"
 
 
 def hash_password(password: str) -> str:
@@ -161,6 +184,58 @@ def ensure_demo_users(engine: Engine) -> list[dict[str, Any]]:
         else:
             created_or_found.append(create_user(engine, uname, dname, pwd, email=email))
     return created_or_found
+
+
+def create_session_token(
+    engine: Engine,
+    user_id: int,
+    ttl_seconds: int = SESSION_TTL_SECONDS,
+    now_ts: int | None = None,
+) -> str | None:
+    """Tạo token phiên đăng nhập có chữ ký HMAC-SHA256, mặc định giữ 30 ngày."""
+    with engine.connect() as conn:
+        row = conn.execute(select(users).where(users.c.id == int(user_id))).mappings().first()
+    if not row or not row["is_active"]:
+        return None
+    exp_ts = int(now_ts if now_ts is not None else time.time()) + int(ttl_seconds)
+    msg = f"{int(row['id'])}.{exp_ts}".encode("utf-8")
+    key = hashlib.sha256(f"{_get_session_secret()}|{row['password_hash']}".encode("utf-8")).digest()
+    sig = hmac.new(key, msg, hashlib.sha256).hexdigest()
+    return f"{int(row['id'])}.{exp_ts}.{sig}"
+
+
+def verify_session_token(
+    engine: Engine,
+    token: str | None,
+    now_ts: int | None = None,
+) -> dict[str, Any] | None:
+    """Xác thực token 30 ngày từ cookie/localStorage và trả về thông tin user nếu còn hạn."""
+    if not token or not isinstance(token, str):
+        return None
+    parts = token.strip().split(".")
+    if len(parts) != 3:
+        return None
+    uid_str, exp_str, sig_hex = parts
+    try:
+        uid = int(uid_str)
+        exp_ts = int(exp_str)
+    except ValueError:
+        return None
+    cur_ts = int(now_ts if now_ts is not None else time.time())
+    if exp_ts <= cur_ts:
+        return None
+
+    with engine.connect() as conn:
+        row = conn.execute(select(users).where(users.c.id == uid)).mappings().first()
+    if not row or not row["is_active"]:
+        return None
+
+    msg = f"{uid}.{exp_ts}".encode("utf-8")
+    key = hashlib.sha256(f"{_get_session_secret()}|{row['password_hash']}".encode("utf-8")).digest()
+    expected_sig = hmac.new(key, msg, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig_hex, expected_sig):
+        return None
+    return _public_user_dict(row)
 
 
 def assert_user_owns_record(record_user_id: int, current_user_id: int) -> None:

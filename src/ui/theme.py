@@ -314,23 +314,22 @@ def plotly_theme_layout(theme_mode: str | None = None) -> dict[str, Any]:
 
 
 def render_theme_switcher() -> str:
-    """Thanh chuyển nhanh 3 chế độ thích ứng (không làm xê dịch chỉ số radio/segmented_control)."""
+    """Dropdown thu gọn chuyển nhanh 3 chế độ thích ứng (không làm xê dịch chỉ số radio/segmented_control)."""
+    options = list(THEME_MODE_LABELS.keys())
     current = get_theme_mode()
-    cols = st.columns(3, gap="small")
-    for idx, (mode_key, label) in enumerate(THEME_MODE_LABELS.items()):
-        with cols[idx]:
-            is_active = current == mode_key
-            if st.button(
-                label,
-                key=f"theme_mode_btn_{mode_key}",
-                type="primary" if is_active else "secondary",
-                width="stretch",
-                help=f"Chuyển sang chế độ {label}",
-            ):
-                if mode_key != current:
-                    st.session_state["ui_theme_mode"] = mode_key
-                    st.rerun()
-    return current
+    if current not in options:
+        current = options[0]
+    st.session_state.setdefault("ui_theme_mode", current)
+    chosen = st.selectbox(
+        "Chế độ hiển thị",
+        options=options,
+        format_func=lambda k: THEME_MODE_LABELS[k],
+        key="ui_theme_mode",
+        label_visibility="collapsed",
+        filter_mode=None,
+        width="stretch",
+    )
+    return str(chosen or current)
 
 
 def render_theme_css(mode: str | None = None) -> None:
@@ -396,6 +395,85 @@ def render_theme_css(mode: str | None = None) -> None:
     [data-testid="stHeader"] {{
         background-color: var(--sg-bg-canvas) !important;
         border-bottom: 1px solid var(--sg-border-subtle) !important;
+    }}
+
+    [data-testid="stSidebar"],
+    [data-testid="stSidebar"] > div:first-child {{
+        background-color: var(--sg-bg-surface) !important;
+        color: var(--sg-text-primary) !important;
+        border-right: var(--sg-bw) solid var(--sg-border-subtle) !important;
+    }}
+    [data-testid="stSidebar"]:has([aria-expanded="true"]) {{
+        width: 224px !important;
+        min-width: 224px !important;
+        max-width: 224px !important;
+    }}
+    [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{
+        padding-top: 0.5rem !important;
+        padding-left: 14px !important;
+        padding-right: 14px !important;
+    }}
+    [data-testid="stSidebar"] [data-testid="stRadioGroup"],
+    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] {{
+        flex-direction: column !important;
+        gap: 4px !important;
+        width: 100% !important;
+        padding: 0 4px !important;
+    }}
+    [data-testid="stSidebar"] [data-testid="stRadioGroup"] > div {{
+        position: relative !important;
+        width: 100% !important;
+    }}
+    [data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:not(:last-child)::after {{
+        content: "" !important;
+        position: absolute !important;
+        left: 10px !important;
+        right: 10px !important;
+        bottom: 0 !important;
+        height: 1px !important;
+        background-color: var(--sg-border-subtle) !important;
+    }}
+    [data-testid="stSidebar"] [data-testid="stRadioOption"],
+    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label {{
+        width: 100% !important;
+        background: transparent !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        padding: 24px 6px !important;
+        min-height: 70px !important;
+        justify-content: flex-start !important;
+        margin: 0 !important;
+    }}
+    [data-testid="stSidebar"] [data-testid="stRadioOption"] p,
+    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label p {{
+        white-space: nowrap !important;
+        margin: 0 !important;
+    }}
+    /* Ẩn hoàn toàn nút tròn radio / ô tick (child đầu tiên bên trong flex wrapper của stRadioOption) */
+    [data-testid="stSidebar"] [data-testid="stRadioOption"] > div > div:first-child {{
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+        margin: 0 !important;
+    }}
+    [data-testid="stSidebar"] [data-testid="stRadioOption"]:hover p,
+    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:hover p {{
+        color: var(--sg-brand) !important;
+    }}
+    [data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"],
+    [data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked),
+    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label[data-checked="true"],
+    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {{
+        background: transparent !important;
+        border: none !important;
+    }}
+    [data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"] p,
+    [data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked) p,
+    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label[data-checked="true"] p,
+    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) p {{
+        color: var(--sg-brand) !important;
+        font-weight: 800 !important;
     }}
 
     .block-container {{
@@ -692,15 +770,26 @@ def render_theme_css(mode: str | None = None) -> None:
     }}
 
     /* Thành phần thương hiệu & thẻ hành trình dùng chung */
+    .st-key-sg_top_header {{
+        background: var(--sg-bg-surface) !important;
+        border: var(--sg-bw) solid var(--sg-border-subtle) !important;
+        border-radius: var(--sg-radius) !important;
+        padding: 14px 18px !important;
+        margin-bottom: 10px !important;
+    }}
+    .sg-header-divider {{
+        height: 1px;
+        background: var(--sg-border-subtle);
+        margin: 2px 0;
+    }}
     .sg-brand-bar {{
         display: flex;
         align-items: center;
         gap: 14px;
-        padding: 12px 16px;
-        background: var(--sg-bg-surface);
-        border: var(--sg-bw) solid var(--sg-border-subtle);
-        border-radius: var(--sg-radius);
-        margin-bottom: 8px;
+        padding: 2px 0;
+        background: transparent;
+        border: none;
+        margin-bottom: 0;
     }}
     .sg-brand-mark {{
         display: grid;

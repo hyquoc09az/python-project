@@ -13,7 +13,7 @@ from sqlalchemy import event, update
 
 from scripts.setup_demo import seed_demo_data
 from src.db import DEFAULT_TZ, get_engine, init_db, trips
-from src.services.auth import authenticate_user, create_user
+from src.services.auth import authenticate_user, create_session_token, create_user, verify_session_token
 from src.services.city_planner import ACTIVE_STOP_STATUS, nearby, network, plan_options
 from src.services.dashboard_stats import compute_dashboard_metrics, load_user_trips_df
 from src.services.ml_predictor import predict_trip_duration
@@ -579,6 +579,25 @@ class ReviewFixesAndUpgradesTests(unittest.TestCase):
         restored_clone = _build_trip_map_option(self.engine, cloned)
         self.assertIsNotNone(restored_clone)
         self.assertEqual(len(restored_clone[0]["legs"]), 1)
+
+    def test_session_token_valid_for_30_days_and_rejects_expired_or_tampered(self) -> None:
+        u = create_user(self.engine, "u_persist", "Persist User", "pass1234")
+        t0 = 1_700_000_000
+        tok = create_session_token(self.engine, u["id"], now_ts=t0)
+        self.assertIsNotNone(tok)
+
+        # Sau 29 ngày vẫn hợp lệ
+        ok_user = verify_session_token(self.engine, tok, now_ts=t0 + 29 * 86400)
+        self.assertIsNotNone(ok_user)
+        self.assertEqual(ok_user["username"], "u_persist")
+
+        # Sau 30 ngày + 1 giây phải hết hạn
+        self.assertIsNone(verify_session_token(self.engine, tok, now_ts=t0 + 30 * 86400 + 1))
+
+        # Sửa chữ ký hoặc giả mạo payload phải bị từ chối
+        parts = tok.split(".")
+        self.assertIsNone(verify_session_token(self.engine, f"{int(parts[0]) + 1}.{parts[1]}.{parts[2]}", now_ts=t0 + 10))
+        self.assertIsNone(verify_session_token(self.engine, f"{parts[0]}.{parts[1]}.deadbeef", now_ts=t0 + 10))
 
 
 if __name__ == "__main__":

@@ -960,14 +960,14 @@ def address_search_box(
             {
                 "name": "start",
                 "label": "Điểm đi",
-                "placeholder": "Ví dụ 280 An Dương Vương, Quận 5",
+                "placeholder": "Nhập địa điểm hoặc địa chỉ",
                 "value": start_value,
                 "place": start_place,
             },
             {
                 "name": "end",
-                "label": "Điểm đến (tuỳ chọn)",
-                "placeholder": "Nhập điểm đến",
+                "label": "Điểm đến",
+                "placeholder": "Nhập địa điểm hoặc địa chỉ",
                 "value": end_value,
                 "place": end_place,
             },

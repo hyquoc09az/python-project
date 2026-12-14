@@ -63,7 +63,7 @@ def _label(item):
 
 
 def render_address(engine, user, moment, backwards, clock_mode, now):
-    left, right = st.columns([4, 6], gap="medium")
+    left, right = st.columns([4.8, 5.2], gap="medium")
     with left:
         _address_form(engine, user, backwards)
     with right:
