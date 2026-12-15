@@ -138,9 +138,3 @@ Xem thêm [nguồn và giới hạn dữ liệu gốc](data/sample/README.md).
 Trang **Tra cứu tuyến** có bản đồ OpenStreetMap với **176 mã buýt, 341 quan hệ tuyến** và hai chiều Metro số 1. Có thể chọn tuyến bằng ô tìm nhanh (`searchable_select`), xem biến thể, tọa độ và thứ tự trạm hoặc bật chế độ xem tổng quan chia nhóm 25 tuyến/lần để đảm bảo mượt trên điện thoại. Dữ liệu có sẵn trong `data/osm/`; xem [nguồn, cách lọc và giấy phép](data/osm/README.md).
 
 Trang **Tìm đường** vẽ nét liền theo hình học tuyến OSM khi ghép được chặng với đường chạy. Nét đứt là đoạn nối trạm minh họa khi hình học chưa khớp hoặc chưa có lối đi bộ. Chế độ **Ga và trạm quen thuộc** tiếp tục sử dụng đồ thị trong cơ sở dữ liệu để so sánh thời gian, giá vé và số lần chuyển tuyến.
-
----
-
-## 7. Ghi nhận kế thừa
-
-Mã định tuyến (`src/routing.py`), Naive Bayes (`src/delay.py`), các ca kiểm thử định tuyến (`test_routing.py`) và bộ dữ liệu nền (`data/sample/`) được kế thừa từ Chức năng 1 của đồ án AI Nhóm 24 (Phạm Đỗ Nhật Tâm phụ trách). Phần quy trình nhập dữ liệu Pandas, schema PostgreSQL 11 bảng (SQLAlchemy Core/Psycopg 3), xác thực giữ phiên 30 ngày, tìm đường địa chỉ & bản đồ GPS, giao diện Streamlit Đồng Xanh Minh Bạch thân thiện đa thế hệ, bản đồ Folium, gợi ý giờ xuất phát, biểu đồ Plotly, Dashboard, Học máy Ridge và bộ kiểm thử tích hợp/AppTest được Huy và Hoàng phát triển mới cho đồ án cuối kỳ môn Python.
