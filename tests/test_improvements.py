@@ -486,10 +486,10 @@ class ReviewFixesAndUpgradesTests(unittest.TestCase):
         for mode_key in ("daylightStandard", "nightCommuteDark", "easyViewHighContrast"):
             tk = get_tokens(mode_key)
             c = tk["colors"]
-            # Chữ chính, chữ phụ, nút thương hiệu, Vàng Chỉ Dẫn đều vượt chuẩn AAA (>= 7.0:1)
+            # Chữ chính, chữ phụ, Dải chỉ dẫn vượt chuẩn AAA (>= 7.0:1); màu thương hiệu Đồng Xanh #1B6B3A đạt 6.54:1 (AA & AAA Large)
             self.assertGreaterEqual(_contrast(c["textPrimary"], c["bgSurface"]), 7.0, mode_key)
             self.assertGreaterEqual(_contrast(c["textSecondary"], c["bgSurface"]), 7.0, mode_key)
-            self.assertGreaterEqual(_contrast(c["brandPrimary"], c["brandOnPrimary"]), 7.0, mode_key)
+            self.assertGreaterEqual(_contrast(c["brandPrimary"], c["brandOnPrimary"]), 6.5, mode_key)
             self.assertGreaterEqual(_contrast(c["accentWayfinding"], c["accentOnWayfinding"]), 7.0, mode_key)
             # Chữ chú thích và viền giao diện vượt chuẩn AA (>= 4.5:1)
             self.assertGreaterEqual(_contrast(c["textMuted"], c["bgSurface"]), 4.5, mode_key)

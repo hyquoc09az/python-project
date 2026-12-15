@@ -45,41 +45,41 @@ _CSS = """
 }
 .ps-card.is-bordered {
   background: var(--ps-surface, #FFFFFF);
-  border: var(--ps-bw, 1px) solid var(--ps-border-subtle, #CBD5E1);
-  border-radius: var(--ps-radius, 14px);
-  padding: 14px;
+  border: var(--ps-bw, 1.5px) solid var(--ps-border-subtle, #CBD5C9);
+  border-radius: var(--ps-radius, 12px);
+  padding: 16px;
 }
 .ps-inputs-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 .ps-fields {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 .ps-swap-btn {
-  width: 42px;
-  height: 42px;
-  margin-top: 18px;
-  border-radius: 12px;
-  border: var(--ps-bw, 1px) solid var(--ps-border-subtle, #CBD5E1);
-  background: var(--ps-subtle, #EBF2F0);
-  color: var(--ps-text, #0F172A);
+  width: 48px;
+  height: 48px;
+  margin-top: 20px;
+  border-radius: 10px;
+  border: var(--ps-bw, 1.5px) solid var(--ps-border, #70826E);
+  background: var(--ps-canvas, #F5F6F1);
+  color: var(--ps-text, #162019);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .ps-swap-btn:hover {
-  background: var(--ps-brand-soft, #D8F3E8);
-  border-color: var(--ps-brand, #00654A);
-  color: var(--ps-on-brand-soft, #004734);
+  background: var(--ps-brand-soft, #E8F5EC);
+  border-color: var(--ps-brand, #1B6B3A);
+  color: var(--ps-on-brand-soft, #14532D);
 }
 .ps-swap-btn[hidden] {
   display: none !important;
@@ -103,28 +103,30 @@ _CSS = """
 .ps-gps-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  min-height: 30px;
-  border-radius: 999px;
-  border: var(--ps-bw, 1px) solid var(--ps-brand, #00654A);
-  background: var(--ps-brand-soft, #D8F3E8);
-  color: var(--ps-on-brand-soft, #004734);
+  gap: 5px;
+  padding: 4px 11px;
+  min-height: 32px;
+  border-radius: 8px;
+  border: var(--ps-bw, 1.5px) solid var(--ps-brand, #1B6B3A);
+  background: var(--ps-brand-soft, #E8F5EC);
+  color: var(--ps-on-brand-soft, #14532D);
   font-family: inherit;
   font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .ps-gps-btn:hover {
-  background: var(--ps-brand, #00654A);
+  background: var(--ps-brand, #1B6B3A);
+  border-color: var(--ps-brand, #1B6B3A);
   color: var(--ps-on-brand, #FFFFFF);
 }
 .ps-gps-status {
-  margin-top: 4px;
+  margin-top: 5px;
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--ps-muted, #475569);
+  color: var(--ps-muted, #435247);
 }
 .ps-gps-status[hidden] {
   display: none !important;
@@ -150,15 +152,15 @@ _CSS = """
   align-items: center;
   gap: 8px;
   min-height: var(--ps-touch-min, 48px);
-  padding: 4px 10px;
-  background: var(--ps-subtle, #EBF2F0);
-  border: var(--ps-bw, 1px) solid var(--ps-border, #64748B);
-  border-radius: 12px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  padding: 4px 12px;
+  background: var(--ps-surface, #FFFFFF);
+  border: var(--ps-bw, 1.5px) solid var(--ps-border, #70826E);
+  border-radius: 10px;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 .ps-input-box:focus-within {
-  border-color: var(--ps-brand, #00654A);
-  box-shadow: 0 0 0 2px var(--ps-brand-soft, #D8F3E8);
+  border-color: var(--ps-brand, #1B6B3A);
+  box-shadow: 0 0 0 3px rgba(27, 107, 58, 0.22);
 }
 .ps-input {
   flex: 1;
@@ -212,35 +214,36 @@ _CSS = """
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 38px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: var(--ps-bw, 1px) solid var(--ps-border-subtle, #CBD5E1);
-  background: var(--ps-subtle, #EBF2F0);
-  color: var(--ps-text, #0F172A);
+  min-height: 42px;
+  padding: 6px 13px;
+  border-radius: 10px;
+  border: var(--ps-bw, 1.5px) solid var(--ps-border-subtle, #CBD5C9);
+  background: var(--ps-canvas, #F5F6F1);
+  color: var(--ps-text, #162019);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .ps-fav-pill:hover {
-  background: var(--ps-brand-soft, #D8F3E8);
-  border-color: var(--ps-brand, #00654A);
-  color: var(--ps-on-brand-soft, #004734);
+  background: var(--ps-brand-soft, #E8F5EC);
+  border-color: var(--ps-brand, #1B6B3A);
+  color: var(--ps-on-brand-soft, #14532D);
 }
 .ps-fav-pill.is-add {
-  background: var(--ps-surface, #FFFFFF);
-  border-color: var(--ps-border, #64748B);
+  background: var(--ps-harvest-bg, #FEF7DC);
+  border-color: var(--ps-harvest, #EAB308);
+  color: var(--ps-harvest-text, #78350F);
 }
 .ps-dropdown {
-  margin-top: 5px;
+  margin-top: 6px;
   background: var(--ps-surface, #FFFFFF);
-  border: var(--ps-bw, 1px) solid var(--ps-brand, #00654A);
+  border: 2px solid var(--ps-brand, #1B6B3A);
   border-radius: 12px;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 4px 14px rgba(22, 32, 25, 0.10);
   overflow: hidden;
   z-index: 40;
 }
@@ -325,35 +328,36 @@ _CSS = """
   line-height: 1.4;
 }
 .ps-submit-btn {
-  margin-top: 12px;
+  margin-top: 14px;
   width: 100%;
-  min-height: var(--ps-touch-min, 48px);
-  padding: 10px 16px;
-  border-radius: 12px;
+  min-height: var(--ps-cta-height, 52px);
+  padding: 12px 18px;
+  border-radius: 10px;
   font-family: inherit;
   font-size: var(--ps-body-size, 16px);
   font-weight: 700;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 .ps-submit-btn.is-primary {
-  background: var(--ps-brand, #00654A);
-  color: var(--ps-on-brand, #FFFFFF);
-  border: var(--ps-bw, 1px) solid var(--ps-brand, #00654A);
+  background: var(--ps-accent, #C2410C);
+  color: var(--ps-on-accent, #FFFFFF);
+  border: 2px solid var(--ps-accent, #C2410C);
 }
 .ps-submit-btn.is-primary:hover {
-  background: var(--ps-brand-hover, #004D38);
-  border-color: var(--ps-brand-hover, #004D38);
+  background: var(--ps-accent-hover, #9A3412);
+  border-color: var(--ps-accent-hover, #9A3412);
 }
 .ps-submit-btn.is-secondary {
-  background: var(--ps-surface, #FFFFFF);
-  color: var(--ps-text, #0F172A);
-  border: var(--ps-bw, 1px) solid var(--ps-border, #64748B);
+  min-height: var(--ps-touch-min, 48px);
+  background: var(--ps-brand, #1B6B3A);
+  color: var(--ps-on-brand, #FFFFFF);
+  border: 2px solid var(--ps-brand, #1B6B3A);
 }
 .ps-submit-btn.is-secondary:hover {
-  background: var(--ps-brand-soft, #D8F3E8);
-  color: var(--ps-on-brand-soft, #004734);
-  border-color: var(--ps-brand, #00654A);
+  background: var(--ps-brand-hover, #14532D);
+  color: var(--ps-on-brand, #FFFFFF);
+  border-color: var(--ps-brand-hover, #14532D);
 }
 """
 
@@ -1044,6 +1048,7 @@ def _theme_vars() -> dict[str, str]:
     c = tk["colors"]
     return {
         "--ps-font": tk["font"],
+        "--ps-canvas": c["bgCanvas"],
         "--ps-surface": c["bgSurface"],
         "--ps-subtle": c["bgSurfaceSubtle"],
         "--ps-text": c["textPrimary"],
@@ -1055,7 +1060,14 @@ def _theme_vars() -> dict[str, str]:
         "--ps-on-brand": c["brandOnPrimary"],
         "--ps-brand-soft": c["brandPrimarySoft"],
         "--ps-on-brand-soft": c["brandOnPrimarySoft"],
+        "--ps-accent": c["accentActionOrange"],
+        "--ps-accent-hover": c["accentActionOrangeHover"],
+        "--ps-on-accent": c["accentOnActionOrange"],
+        "--ps-harvest": c["harvestGold"],
+        "--ps-harvest-bg": c["harvestBg"],
+        "--ps-harvest-text": c["harvestText"],
         "--ps-touch-min": tk["ergo"]["touchTargetMin"],
+        "--ps-cta-height": tk["ergo"]["ctaHeight"],
         "--ps-bw": tk["ergo"]["borderWidth"],
         "--ps-radius": tk["ergo"]["radiusCard"],
         "--ps-body-size": tk["scale"]["body"]["size"],

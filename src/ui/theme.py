@@ -1,4 +1,4 @@
-"""Hệ thống Theme Giao Diện Đa Thế Hệ: Xanh Đô Thị & Vàng Chỉ Dẫn (Urban Eco-Wayfinding · WCAG 2.2 AA/AAA)."""
+"""Hệ thống Theme Giao Diện 'Đồng Xanh Minh Bạch' (Harvest Daylight · WCAG 2.2 AA/AAA)."""
 
 from __future__ import annotations
 
@@ -10,15 +10,15 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 THEME_MODE_LABELS: dict[str, str] = {
-    "daylightStandard": "☀️ Sáng Tiêu chuẩn",
+    "daylightStandard": "🌾 Đồng Xanh (Sáng)",
     "nightCommuteDark": "🌙 Tối Dịu Mắt",
-    "easyViewHighContrast": "🔆 Gọn & Rõ",
+    "easyViewHighContrast": "🔆 Chữ Lớn & Rõ",
 }
 
 THEME_MODE_SHORT: dict[str, str] = {
-    "daylightStandard": "☀️ Sáng",
+    "daylightStandard": "🌾 Sáng",
     "nightCommuteDark": "🌙 Tối",
-    "easyViewHighContrast": "🔆 Gọn & Rõ",
+    "easyViewHighContrast": "🔆 Chữ lớn",
 }
 
 ELECTRIC_BUS_REFS: set[str] = {
@@ -29,133 +29,166 @@ ELECTRIC_BUS_REFS: set[str] = {
 
 DESIGN_TOKENS: dict[str, Any] = {
     "themeName": "Urban Eco-Wayfinding (VN Transit)",
+    "paletteName": "Đồng Xanh Minh Bạch (Harvest Daylight)",
     "typography": {
-        "fontFamilyPrimary": "'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-        "fontFamilyAccessibleAlt": "'Lexend', 'Be Vietnam Pro', sans-serif",
+        "fontFamilyPrimary": "'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif",
+        "fontFamilyAccessibleAlt": "'Be Vietnam Pro', 'Lexend', system-ui, sans-serif",
         "numericVariant": "tabular-nums",
         "scale": {
             "standard": {
-                "etaDisplay": {"size": "28px", "weight": 700, "lineHeight": 1.3},
-                "heading": {"size": "20px", "weight": 600, "lineHeight": 1.35},
-                "body": {"size": "16px", "weight": 400, "lineHeight": 1.5},
-                "caption": {"size": "14px", "weight": 500, "lineHeight": 1.45},
+                "etaDisplay": {"size": "1.625rem", "weight": 700, "lineHeight": 1.25},
+                "heading": {"size": "1.25rem", "weight": 700, "lineHeight": 1.35},
+                "body": {"size": "1rem", "weight": 400, "lineHeight": 1.55},
+                "caption": {"size": "0.875rem", "weight": 500, "lineHeight": 1.4},
             },
             "easyView": {
-                "etaDisplay": {"size": "34px", "weight": 700, "lineHeight": 1.35},
-                "heading": {"size": "24px", "weight": 700, "lineHeight": 1.4},
-                "body": {"size": "20px", "weight": 500, "lineHeight": 1.55},
-                "caption": {"size": "16px", "weight": 500, "lineHeight": 1.5},
+                "etaDisplay": {"size": "2rem", "weight": 700, "lineHeight": 1.3},
+                "heading": {"size": "1.5rem", "weight": 700, "lineHeight": 1.38},
+                "body": {"size": "1.1875rem", "weight": 500, "lineHeight": 1.55},
+                "caption": {"size": "1rem", "weight": 500, "lineHeight": 1.48},
             },
         },
     },
     "ergonomics": {
-        "standard": {"touchTargetMin": "48px", "targetGapMin": "8px", "borderWidth": "1px", "radiusCard": "16px"},
-        "easyView": {"touchTargetMin": "60px", "targetGapMin": "16px", "borderWidth": "2px", "radiusCard": "14px"},
+        "standard": {
+            "touchTargetMin": "48px",
+            "ctaHeight": "52px",
+            "targetGapMin": "12px",
+            "borderWidth": "1.5px",
+            "radiusCard": "12px",
+            "radiusControl": "10px",
+        },
+        "easyView": {
+            "touchTargetMin": "60px",
+            "ctaHeight": "60px",
+            "targetGapMin": "16px",
+            "borderWidth": "2px",
+            "radiusCard": "12px",
+            "radiusControl": "10px",
+        },
     },
     "modes": {
         "daylightStandard": {
-            "bgCanvas": "#F4F7F6",
+            "bgCanvas": "#F5F6F1",
             "bgSurface": "#FFFFFF",
-            "bgSurfaceSubtle": "#EBF2F0",
-            "textPrimary": "#0F172A",
-            "textSecondary": "#334155",
-            "textMuted": "#475569",
-            "borderDefault": "#64748B",
-            "borderSubtle": "#CBD5E1",
-            "brandPrimary": "#00654A",
-            "brandPrimaryHover": "#004F3A",
+            "bgSurfaceSubtle": "#F5F6F1",
+            "textPrimary": "#162019",
+            "textSecondary": "#435247",
+            "textMuted": "#435247",
+            "borderDefault": "#70826E",
+            "borderSubtle": "#CBD5C9",
+            "brandPrimary": "#1B6B3A",
+            "brandPrimaryHover": "#14532D",
             "brandOnPrimary": "#FFFFFF",
-            "brandPrimarySoft": "#D8F3E8",
-            "brandOnPrimarySoft": "#004734",
-            "accentWayfinding": "#F5B800",
-            "accentOnWayfinding": "#0F172A",
-            "accentWayfindingBorder": "#78350F",
-            "accentActionOrange": "#B84200",
-            "semanticSuccessBg": "#DCFCE7",
-            "semanticSuccessText": "#064E3B",
-            "semanticWarningBg": "#FEF3C7",
-            "semanticWarningText": "#78350F",
+            "brandPrimarySoft": "#E8F5EC",
+            "brandOnPrimarySoft": "#14532D",
+            "accentWayfinding": "#FEF7DC",
+            "accentOnWayfinding": "#78350F",
+            "accentWayfindingBorder": "#EAB308",
+            "accentActionOrange": "#C2410C",
+            "accentActionOrangeHover": "#9A3412",
+            "accentActionOrangeSoft": "#FFF0E6",
+            "accentOnActionOrange": "#FFFFFF",
+            "harvestGold": "#EAB308",
+            "harvestBg": "#FEF7DC",
+            "harvestText": "#78350F",
+            "semanticSuccessBg": "#E6F4EC",
+            "semanticSuccessText": "#146C43",
+            "semanticWarningBg": "#FFF0E6",
+            "semanticWarningText": "#9A3412",
             "semanticErrorBg": "#FEE2E2",
-            "semanticErrorText": "#7F1D1D",
-            "semanticInfoBg": "#E0F2FE",
-            "semanticInfoText": "#0C4A6E",
+            "semanticErrorText": "#B91C1C",
+            "semanticInfoBg": "#E8F2FC",
+            "semanticInfoText": "#0058B3",
             "transitModes": {
-                "standardBus": {"fill": "#1D4ED8", "ink": "#FFFFFF", "prefix": "B"},
-                "electricBus": {"fill": "#00654A", "ink": "#FFFFFF", "prefix": "E"},
-                "metro": {"fill": "#B84200", "ink": "#FFFFFF", "prefix": "M"},
-                "waterbus": {"fill": "#7E22CE", "ink": "#FFFFFF", "prefix": "W"},
-                "feederBrt": {"fill": "#F5B800", "ink": "#0F172A", "casing": "#78350F", "prefix": "F"},
-                "walkBike": {"fill": "#334155", "ink": "#FFFFFF", "prefix": "🚶"},
+                "standardBus": {"fill": "#0058B3", "ink": "#FFFFFF", "prefix": "B"},
+                "electricBus": {"fill": "#1B6B3A", "ink": "#FFFFFF", "prefix": "E"},
+                "metro": {"fill": "#C2410C", "ink": "#FFFFFF", "prefix": "M"},
+                "waterbus": {"fill": "#6D28D9", "ink": "#FFFFFF", "prefix": "W"},
+                "feederBrt": {"fill": "#EAB308", "ink": "#162019", "casing": "#78350F", "prefix": "F"},
+                "walkBike": {"fill": "#435247", "ink": "#FFFFFF", "prefix": "🚶"},
             },
         },
         "nightCommuteDark": {
             "bgCanvas": "#0D1317",
-            "bgSurface": "#162027",
-            "bgSurfaceSubtle": "#1F2D37",
-            "textPrimary": "#F1F5F9",
-            "textSecondary": "#CBD5E1",
-            "textMuted": "#94A3B8",
-            "borderDefault": "#8094A4",
-            "borderSubtle": "#2E3F4D",
+            "bgSurface": "#141D18",
+            "bgSurfaceSubtle": "#1C2922",
+            "textPrimary": "#F2F5F1",
+            "textSecondary": "#CBD8CE",
+            "textMuted": "#A3B4A8",
+            "borderDefault": "#7C9182",
+            "borderSubtle": "#2C3E32",
             "brandPrimary": "#34D399",
             "brandPrimaryHover": "#10B981",
-            "brandOnPrimary": "#04261C",
-            "brandPrimarySoft": "#0B3B2E",
-            "brandOnPrimarySoft": "#A7F3D0",
-            "accentWayfinding": "#FCD34D",
-            "accentOnWayfinding": "#0F172A",
-            "accentWayfindingBorder": "#F59E0B",
+            "brandOnPrimary": "#062519",
+            "brandPrimarySoft": "#103824",
+            "brandOnPrimarySoft": "#BBF7D0",
+            "accentWayfinding": "#FDE047",
+            "accentOnWayfinding": "#162019",
+            "accentWayfindingBorder": "#EAB308",
             "accentActionOrange": "#FB923C",
-            "semanticSuccessBg": "#063729",
-            "semanticSuccessText": "#A7F3D0",
-            "semanticWarningBg": "#3D2605",
-            "semanticWarningText": "#FDE68A",
+            "accentActionOrangeHover": "#F97316",
+            "accentActionOrangeSoft": "#3B1B0B",
+            "accentOnActionOrange": "#1C0A02",
+            "harvestGold": "#FACC15",
+            "harvestBg": "#362A08",
+            "harvestText": "#FEF08A",
+            "semanticSuccessBg": "#0D3522",
+            "semanticSuccessText": "#86EFAC",
+            "semanticWarningBg": "#3B1F0A",
+            "semanticWarningText": "#FDBA74",
             "semanticErrorBg": "#451212",
             "semanticErrorText": "#FECACA",
             "semanticInfoBg": "#0C2B4E",
-            "semanticInfoText": "#BAE6FD",
+            "semanticInfoText": "#93C5FD",
             "transitModes": {
-                "standardBus": {"fill": "#38BDF8", "ink": "#082F49", "prefix": "B"},
-                "electricBus": {"fill": "#34D399", "ink": "#04261C", "prefix": "E"},
-                "metro": {"fill": "#FB923C", "ink": "#431407", "prefix": "M"},
+                "standardBus": {"fill": "#60A5FA", "ink": "#08203E", "prefix": "B"},
+                "electricBus": {"fill": "#34D399", "ink": "#062519", "prefix": "E"},
+                "metro": {"fill": "#FB923C", "ink": "#290F04", "prefix": "M"},
                 "waterbus": {"fill": "#C084FC", "ink": "#2E1065", "prefix": "W"},
-                "feederBrt": {"fill": "#FCD34D", "ink": "#0F172A", "casing": "#78350F", "prefix": "F"},
-                "walkBike": {"fill": "#CBD5E1", "ink": "#0F172A", "prefix": "🚶"},
+                "feederBrt": {"fill": "#FDE047", "ink": "#162019", "casing": "#78350F", "prefix": "F"},
+                "walkBike": {"fill": "#CBD8CE", "ink": "#162019", "prefix": "🚶"},
             },
         },
         "easyViewHighContrast": {
-            "bgCanvas": "#FFFFFF",
+            "bgCanvas": "#F5F6F1",
             "bgSurface": "#FFFFFF",
-            "bgSurfaceSubtle": "#F1F5F9",
-            "textPrimary": "#000000",
-            "textSecondary": "#1E293B",
-            "textMuted": "#1E293B",
-            "borderDefault": "#0F172A",
-            "borderSubtle": "#0F172A",
-            "brandPrimary": "#004D38",
-            "brandPrimaryHover": "#003728",
+            "bgSurfaceSubtle": "#F5F6F1",
+            "textPrimary": "#162019",
+            "textSecondary": "#162019",
+            "textMuted": "#435247",
+            "borderDefault": "#162019",
+            "borderSubtle": "#70826E",
+            "brandPrimary": "#14532D",
+            "brandPrimaryHover": "#0F3F22",
             "brandOnPrimary": "#FFFFFF",
-            "brandPrimarySoft": "#D8F3E8",
-            "brandOnPrimarySoft": "#004734",
-            "accentWayfinding": "#FFCC00",
-            "accentOnWayfinding": "#000000",
-            "accentWayfindingBorder": "#0F172A",
+            "brandPrimarySoft": "#E8F5EC",
+            "brandOnPrimarySoft": "#14532D",
+            "accentWayfinding": "#FEF7DC",
+            "accentOnWayfinding": "#78350F",
+            "accentWayfindingBorder": "#78350F",
             "accentActionOrange": "#9A3412",
-            "semanticSuccessBg": "#DCFCE7",
-            "semanticSuccessText": "#064E3B",
-            "semanticWarningBg": "#FEF3C7",
-            "semanticWarningText": "#78350F",
-            "semanticErrorBg": "#FFFFFF",
+            "accentActionOrangeHover": "#7C2D12",
+            "accentActionOrangeSoft": "#FFF0E6",
+            "accentOnActionOrange": "#FFFFFF",
+            "harvestGold": "#EAB308",
+            "harvestBg": "#FEF7DC",
+            "harvestText": "#78350F",
+            "semanticSuccessBg": "#E6F4EC",
+            "semanticSuccessText": "#14532D",
+            "semanticWarningBg": "#FFF0E6",
+            "semanticWarningText": "#9A3412",
+            "semanticErrorBg": "#FEE2E2",
             "semanticErrorText": "#991B1B",
-            "semanticInfoBg": "#FFFFFF",
-            "semanticInfoText": "#00447C",
+            "semanticInfoBg": "#E8F2FC",
+            "semanticInfoText": "#004488",
             "transitModes": {
-                "standardBus": {"fill": "#1E3A8A", "ink": "#FFFFFF", "prefix": "B"},
+                "standardBus": {"fill": "#004488", "ink": "#FFFFFF", "prefix": "B"},
                 "electricBus": {"fill": "#004D38", "ink": "#FFFFFF", "prefix": "E"},
                 "metro": {"fill": "#9A3412", "ink": "#FFFFFF", "prefix": "M"},
                 "waterbus": {"fill": "#581C87", "ink": "#FFFFFF", "prefix": "W"},
-                "feederBrt": {"fill": "#FFCC00", "ink": "#000000", "casing": "#0F172A", "prefix": "F"},
-                "walkBike": {"fill": "#0F172A", "ink": "#FFFFFF", "prefix": "🚶"},
+                "feederBrt": {"fill": "#EAB308", "ink": "#162019", "casing": "#162019", "prefix": "F"},
+                "walkBike": {"fill": "#162019", "ink": "#FFFFFF", "prefix": "🚶"},
             },
         },
     },
@@ -265,15 +298,15 @@ def transit_badge_html(
         else f"{st_info['label']} {str(route_code).split('_')[0]}" if route_code else st_info["label"]
     )
     prefix_box = (
-        f'<span style="display:inline-grid;place-items:center;min-width:20px;height:20px;'
-        f'border-radius:999px;background:rgba(255,255,255,0.22);font-weight:800;font-size:12px;'
+        f'<span style="display:inline-grid;place-items:center;min-width:22px;height:22px;'
+        f'border-radius:6px;background:rgba(255,255,255,0.22);font-weight:800;font-size:12px;'
         f'padding:0 5px">{escape(st_info["prefix"])}</span>'
     )
     border_css = f"2px solid {st_info['ink']}" if get_tokens(theme_mode)["is_easy"] else "1px solid transparent"
     return (
         f'<span style="display:inline-flex;align-items:center;gap:6px;background:{st_info["fill"]};'
-        f'color:{st_info["ink"]};border:{border_css};border-radius:999px;padding:5px 11px 5px 6px;'
-        f'font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2">'
+        f'color:{st_info["ink"]};border:{border_css};border-radius:8px;padding:5px 11px 5px 6px;'
+        f'font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25">'
         f'{prefix_box}<span>{escape(label)}</span></span>'
     )
 
@@ -284,37 +317,50 @@ def wayfinding_strip_html(
     subtext: str = "",
     theme_mode: str | None = None,
 ) -> str:
-    """Dải Vàng Chỉ Dẫn (#F5B800 / #FCD34D / #FFCC00 + chữ đậm) — chỉ dùng cho bước hành động trọng tâm."""
+    """Dải Chỉ Dẫn Vàng Rơm & Vàng Lúa Chín (WCAG AAA 8.45:1) nổi bật bước hành động trọng tâm."""
     tk = get_tokens(theme_mode)
     c = tk["colors"]
-    sub_html = f'<div style="font-size:14px;font-weight:500;margin-top:3px;opacity:0.95">{escape(subtext)}</div>' if subtext else ""
+    sub_html = (
+        f'<div style="font-size:14px;font-weight:500;margin-top:4px;line-height:1.45;opacity:0.95">'
+        f'{escape(subtext)}</div>'
+        if subtext
+        else ""
+    )
     return (
         f'<div class="sg-wayfinding" style="background:{c["accentWayfinding"]};color:{c["accentOnWayfinding"]};'
-        f'border:2px solid {c["accentWayfindingBorder"]};border-radius:12px;padding:12px 15px;margin:10px 0;'
-        f'font-variant-numeric:tabular-nums">'
-        f'<div style="font-size:{tk["scale"]["body"]["size"]};font-weight:700;line-height:1.35">'
+        f'border:1.5px solid {c["accentWayfindingBorder"]};border-left:5px solid {c["accentActionOrange"]};'
+        f'border-radius:12px;padding:13px 16px;margin:10px 0;font-variant-numeric:tabular-nums">'
+        f'<div style="font-size:{tk["scale"]["body"]["size"]};font-weight:700;line-height:1.38">'
         f'{escape(icon)} {escape(headline)}</div>{sub_html}</div>'
     )
 
 
 def plotly_theme_layout(theme_mode: str | None = None) -> dict[str, Any]:
-    """Chuẩn hóa giao diện biểu đồ Plotly đồng bộ với cả 3 chế độ Sáng / Tối / Gọn & Rõ."""
+    """Chuẩn hóa biểu đồ Plotly theo bảng màu Đồng Xanh Minh Bạch (Sáng / Tối / Chữ lớn)."""
     tk = get_tokens(theme_mode)
     c = tk["colors"]
-    grid_color = c["borderSubtle"] if tk["is_dark"] else "#E2E8F0"
+    grid_color = c["borderSubtle"] if tk["is_dark"] else "#E2E8DF"
     return {
         "template": "plotly_dark" if tk["is_dark"] else "plotly_white",
         "paper_bgcolor": c["bgSurface"],
         "plot_bgcolor": c["bgSurface"],
-        "font": {"family": "Be Vietnam Pro, Segoe UI, sans-serif", "color": c["textPrimary"], "size": 14 if tk["is_easy"] else 13},
+        "font": {
+            "family": "Be Vietnam Pro, Segoe UI, sans-serif",
+            "color": c["textPrimary"],
+            "size": 14 if tk["is_easy"] else 13,
+        },
         "xaxis": {"gridcolor": grid_color, "linecolor": c["borderDefault"], "tickfont": {"color": c["textSecondary"]}},
         "yaxis": {"gridcolor": grid_color, "linecolor": c["borderDefault"], "tickfont": {"color": c["textSecondary"]}},
-        "hoverlabel": {"bgcolor": c["bgSurfaceSubtle"], "bordercolor": c["borderDefault"], "font": {"color": c["textPrimary"]}},
+        "hoverlabel": {
+            "bgcolor": c["bgCanvas"],
+            "bordercolor": c["borderDefault"],
+            "font": {"color": c["textPrimary"]},
+        },
     }
 
 
 def render_theme_switcher() -> str:
-    """Dropdown thu gọn chuyển nhanh 3 chế độ thích ứng (không làm xê dịch chỉ số radio/segmented_control)."""
+    """Dropdown chọn chế độ hiển thị (Đồng Xanh Sáng / Tối Dịu Mắt / Chữ Lớn & Rõ)."""
     options = list(THEME_MODE_LABELS.keys())
     current = get_theme_mode()
     if current not in options:
@@ -441,7 +487,7 @@ def render_action_popup_if_needed() -> None:
 
 
 def render_theme_css(mode: str | None = None) -> None:
-    """Tiêm toàn bộ Design Tokens CSS (Be Vietnam Pro / Lexend, tabular-nums, WCAG 2.2 AA/AAA)."""
+    """Tiêm toàn bộ Design Tokens CSS theo hệ 'Đồng Xanh Minh Bạch' (Harvest Daylight)."""
     tk = get_tokens(mode)
     c = tk["colors"]
     sc = tk["scale"]
@@ -449,12 +495,20 @@ def render_theme_css(mode: str | None = None) -> None:
     font = tk["font"]
     bw = eg["borderWidth"]
     rad = eg["radiusCard"]
+    rad_ctrl = eg["radiusControl"]
     touch = eg["touchTargetMin"]
+    cta_h = eg["ctaHeight"]
     gap = eg["targetGapMin"]
+    is_dark = tk["is_dark"]
+    header_bg = "#143D25" if is_dark else c["brandPrimary"]
+    header_fg = "#FFFFFF"
+    header_sub = "#D8F0E0"
+    header_pill_bg = "rgba(255, 255, 255, 0.16)"
+    header_pill_border = "rgba(255, 255, 255, 0.30)"
 
     css = f"""
     <style>
-    @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Lexend:wght@400;500;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap');
 
     :root {{
         --sg-bg-canvas: {c['bgCanvas']};
@@ -470,6 +524,13 @@ def render_theme_css(mode: str | None = None) -> None:
         --sg-on-brand: {c['brandOnPrimary']};
         --sg-brand-soft: {c['brandPrimarySoft']};
         --sg-on-brand-soft: {c['brandOnPrimarySoft']};
+        --sg-accent: {c['accentActionOrange']};
+        --sg-accent-hover: {c['accentActionOrangeHover']};
+        --sg-accent-soft: {c['accentActionOrangeSoft']};
+        --sg-on-accent: {c['accentOnActionOrange']};
+        --sg-harvest: {c['harvestGold']};
+        --sg-harvest-bg: {c['harvestBg']};
+        --sg-harvest-text: {c['harvestText']};
         --sg-wayfinding: {c['accentWayfinding']};
         --sg-on-wayfinding: {c['accentOnWayfinding']};
         --sg-wayfinding-border: {c['accentWayfindingBorder']};
@@ -481,6 +542,9 @@ def render_theme_css(mode: str | None = None) -> None:
         --sg-error-text: {c['semanticErrorText']};
         --sg-info-bg: {c['semanticInfoBg']};
         --sg-info-text: {c['semanticInfoText']};
+        --sg-header-bg: {header_bg};
+        --sg-header-fg: {header_fg};
+        --sg-header-sub: {header_sub};
         --sg-font: {font};
         --sg-eta-size: {sc['etaDisplay']['size']};
         --sg-heading-size: {sc['heading']['size']};
@@ -489,9 +553,15 @@ def render_theme_css(mode: str | None = None) -> None:
         --sg-body-lh: {sc['body']['lineHeight']};
         --sg-caption-size: {sc['caption']['size']};
         --sg-touch-min: {touch};
+        --sg-cta-height: {cta_h};
         --sg-gap: {gap};
         --sg-bw: {bw};
         --sg-radius: {rad};
+        --sg-radius-ctrl: {rad_ctrl};
+    }}
+
+    html {{
+        font-size: 100%;
     }}
 
     html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"], .stApp {{
@@ -500,97 +570,33 @@ def render_theme_css(mode: str | None = None) -> None:
         font-family: var(--sg-font) !important;
     }}
 
-    [data-testid="stHeader"] {{
-        background-color: var(--sg-bg-canvas) !important;
-        border-bottom: 1px solid var(--sg-border-subtle) !important;
+    /* Ẩn thanh header trống mặc định (Deploy / menu ⋮) để đẩy thanh điều hướng app sát đỉnh trang */
+    header[data-testid="stHeader"],
+    [data-testid="stHeader"],
+    [data-testid="stToolbar"],
+    [data-testid="stDecoration"] {{
+        display: none !important;
+        height: 0 !important;
+        min-height: 0 !important;
     }}
 
+    /* Ẩn hoàn toàn sidebar gốc để không trùng với thanh điều hướng phẳng 4 mục ở đầu trang */
     [data-testid="stSidebar"],
-    [data-testid="stSidebar"] > div:first-child {{
-        background-color: var(--sg-bg-surface) !important;
-        color: var(--sg-text-primary) !important;
-        border-right: var(--sg-bw) solid var(--sg-border-subtle) !important;
-    }}
-    [data-testid="stSidebar"]:has([aria-expanded="true"]) {{
-        width: 224px !important;
-        min-width: 224px !important;
-        max-width: 224px !important;
-    }}
-    [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{
-        padding-top: 0.5rem !important;
-        padding-left: 14px !important;
-        padding-right: 14px !important;
-    }}
-    [data-testid="stSidebar"] [data-testid="stRadioGroup"],
-    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] {{
-        flex-direction: column !important;
-        gap: 4px !important;
-        width: 100% !important;
-        padding: 0 4px !important;
-    }}
-    [data-testid="stSidebar"] [data-testid="stRadioGroup"] > div {{
-        position: relative !important;
-        width: 100% !important;
-    }}
-    [data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:not(:last-child)::after {{
-        content: "" !important;
-        position: absolute !important;
-        left: 10px !important;
-        right: 10px !important;
-        bottom: 0 !important;
-        height: 1px !important;
-        background-color: var(--sg-border-subtle) !important;
-    }}
-    [data-testid="stSidebar"] [data-testid="stRadioOption"],
-    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label {{
-        width: 100% !important;
-        background: transparent !important;
-        border: none !important;
-        border-radius: 0 !important;
-        box-shadow: none !important;
-        padding: 24px 6px !important;
-        min-height: 70px !important;
-        justify-content: flex-start !important;
-        margin: 0 !important;
-    }}
-    [data-testid="stSidebar"] [data-testid="stRadioOption"] p,
-    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label p {{
-        white-space: nowrap !important;
-        margin: 0 !important;
-    }}
-    /* Ẩn hoàn toàn nút tròn radio / ô tick (child đầu tiên bên trong flex wrapper của stRadioOption) */
-    [data-testid="stSidebar"] [data-testid="stRadioOption"] > div > div:first-child {{
+    section[data-testid="stSidebar"],
+    [data-testid="stSidebarCollapsedControl"],
+    [data-testid="stExpandSidebarButton"] {{
         display: none !important;
         width: 0 !important;
-        height: 0 !important;
-        margin: 0 !important;
-    }}
-    [data-testid="stSidebar"] [data-testid="stRadioOption"]:hover p,
-    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:hover p {{
-        color: var(--sg-brand) !important;
-    }}
-    [data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"],
-    [data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked),
-    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label[data-checked="true"],
-    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {{
-        background: transparent !important;
-        border: none !important;
-    }}
-    [data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"] p,
-    [data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked) p,
-    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label[data-checked="true"] p,
-    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) p {{
-        color: var(--sg-brand) !important;
-        font-weight: 800 !important;
+        min-width: 0 !important;
     }}
 
     .block-container {{
-        padding-top: 3.4rem !important;
-        padding-bottom: 3rem !important;
-        max-width: 1180px !important;
+        padding-top: 0.65rem !important;
+        padding-bottom: 2.5rem !important;
+        max-width: 1220px !important;
     }}
 
-    /* Typography tiếng Việt chống bết dấu & chống mờ — KHÔNG dùng !important trên p/label toàn cục để tránh đè chữ nút & tiêu đề */
+    /* Typography tiếng Việt chống dính dấu (Be Vietnam Pro) */
     .stMarkdown, [data-testid="stText"] {{
         font-family: var(--sg-font) !important;
         font-size: var(--sg-body-size);
@@ -603,48 +609,54 @@ def render_theme_css(mode: str | None = None) -> None:
         font-family: var(--sg-font) !important;
         font-size: var(--sg-caption-size) !important;
         font-weight: 600 !important;
-        line-height: 1.45 !important;
-        color: var(--sg-text-secondary) !important;
-        margin-bottom: 2px;
+        line-height: 1.4 !important;
+        color: var(--sg-text-primary) !important;
+        margin-bottom: 3px;
     }}
 
-    h1, h2, h3, h4, [data-testid="stMarkdownContainer"] h3, [data-testid="stMarkdownContainer"] h4 {{
+    h1, h2, h3, h4,
+    [data-testid="stMarkdownContainer"] h2,
+    [data-testid="stMarkdownContainer"] h3,
+    [data-testid="stMarkdownContainer"] h4 {{
         font-family: var(--sg-font) !important;
         color: var(--sg-text-primary) !important;
         font-size: var(--sg-heading-size) !important;
         font-weight: 700 !important;
-        line-height: 1.38 !important;
-        letter-spacing: -0.015em !important;
+        line-height: 1.35 !important;
+        letter-spacing: -0.012em !important;
     }}
 
     [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p, small {{
         font-family: var(--sg-font) !important;
         font-size: var(--sg-caption-size) !important;
-        line-height: 1.48 !important;
-        color: var(--sg-text-muted) !important;
+        line-height: 1.45 !important;
+        color: var(--sg-text-secondary) !important;
     }}
 
-    /* Số liệu ETA / giá vé / KPI dạng tabular-nums chống rung khung */
-    [data-testid="stMetricValue"], .sg-tabular {{
+    /* Số liệu thẳng hàng dọc (tabular-nums) */
+    [data-testid="stMetricValue"], .sg-tabular, .sg-price {{
         font-variant-numeric: tabular-nums !important;
+        font-feature-settings: "tnum" 1 !important;
         font-family: var(--sg-font) !important;
     }}
 
-    /* Thẻ nổi (Forms, Containers, Metrics, Expanders) */
+    /* Thẻ nội dung viền 1.5px sắc nét — không dùng bóng mờ dễ mất nét ngoài nắng */
     [data-testid="stForm"],
     [data-testid="stVerticalBlockBorderWrapper"] {{
         background-color: var(--sg-bg-surface) !important;
-        border: var(--sg-bw) solid var(--sg-border-default) !important;
+        border: var(--sg-bw) solid var(--sg-border-subtle) !important;
         border-radius: var(--sg-radius) !important;
         padding: 16px 18px !important;
         max-width: 100% !important;
+        box-shadow: none !important;
     }}
 
     [data-testid="stExpander"] {{
         background-color: var(--sg-bg-surface) !important;
-        border: var(--sg-bw) solid var(--sg-border-default) !important;
+        border: var(--sg-bw) solid var(--sg-border-subtle) !important;
         border-radius: var(--sg-radius) !important;
         overflow: hidden;
+        box-shadow: none !important;
     }}
     [data-testid="stExpander"] summary,
     [data-testid="stExpander"] summary p {{
@@ -655,9 +667,11 @@ def render_theme_css(mode: str | None = None) -> None:
         align-items: center !important;
     }}
 
+    /* Metric KPI cards theo chuẩn Đồng Xanh Minh Bạch (viền trên màu nhấn + số đậm thẳng hàng) */
     [data-testid="stMetric"] {{
         background-color: var(--sg-bg-surface) !important;
         border: var(--sg-bw) solid var(--sg-border-subtle) !important;
+        border-top: 3.5px solid var(--sg-brand) !important;
         border-radius: var(--sg-radius) !important;
         padding: 14px 16px !important;
     }}
@@ -667,12 +681,12 @@ def render_theme_css(mode: str | None = None) -> None:
         font-weight: 600 !important;
     }}
     [data-testid="stMetricValue"] {{
-        color: var(--sg-text-primary) !important;
+        color: var(--sg-brand) !important;
         font-size: var(--sg-eta-size) !important;
         font-weight: 700 !important;
     }}
 
-    /* Nút bấm đạt chuẩn vùng chạm 48px / 60px và tương phản AAA (khớp cả kind và data-testid của Streamlit mới) */
+    /* Nút bấm chuẩn vùng chạm 48px / CTA chính 52px Cam Đất Chốt Đơn (#C2410C) */
     div.stButton > button,
     [data-testid="stFormSubmitButton"] > button,
     [data-testid="stLinkButton"] > a,
@@ -684,9 +698,10 @@ def render_theme_css(mode: str | None = None) -> None:
         font-family: var(--sg-font) !important;
         font-size: var(--sg-body-size) !important;
         font-weight: 600 !important;
-        border-radius: 12px !important;
+        border-radius: var(--sg-radius-ctrl) !important;
         white-space: nowrap !important;
-        transition: background-color 0.15s ease, transform 0.1s ease, border-color 0.15s ease !important;
+        box-shadow: none !important;
+        transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease !important;
     }}
     div.stButton > button [data-testid="stMarkdownContainer"],
     div.stButton > button [data-testid="stMarkdownContainer"] p,
@@ -699,29 +714,33 @@ def render_theme_css(mode: str | None = None) -> None:
         margin: 0 !important;
     }}
 
+    /* Primary CTA: Cam Đất Chốt Đơn (#C2410C) cao tối thiểu 52px */
     div.stButton > button[kind="primary"],
     div.stButton > button[data-testid="stBaseButton-primary"],
     [data-testid="stFormSubmitButton"] > button[kind="primary"],
     [data-testid="stFormSubmitButton"] > button[data-testid="stBaseButton-primaryFormSubmit"] {{
-        background-color: var(--sg-brand) !important;
-        color: var(--sg-on-brand) !important;
-        border: var(--sg-bw) solid var(--sg-brand) !important;
+        min-height: var(--sg-cta-height) !important;
+        background-color: var(--sg-accent) !important;
+        color: var(--sg-on-accent) !important;
+        border: 2px solid var(--sg-accent) !important;
+        font-weight: 700 !important;
     }}
     div.stButton > button[kind="primary"] *,
     div.stButton > button[data-testid="stBaseButton-primary"] *,
     [data-testid="stFormSubmitButton"] > button[kind="primary"] *,
     [data-testid="stFormSubmitButton"] > button[data-testid="stBaseButton-primaryFormSubmit"] * {{
-        color: var(--sg-on-brand) !important;
+        color: var(--sg-on-accent) !important;
         font-weight: 700 !important;
     }}
     div.stButton > button[kind="primary"]:hover,
     div.stButton > button[data-testid="stBaseButton-primary"]:hover,
     [data-testid="stFormSubmitButton"] > button[kind="primary"]:hover,
     [data-testid="stFormSubmitButton"] > button[data-testid="stBaseButton-primaryFormSubmit"]:hover {{
-        background-color: var(--sg-brand-hover) !important;
-        border-color: var(--sg-brand-hover) !important;
+        background-color: var(--sg-accent-hover) !important;
+        border-color: var(--sg-accent-hover) !important;
     }}
 
+    /* Secondary button: Trắng tinh + viền 1.5px #70826E sắc nét */
     div.stButton > button[kind="secondary"],
     div.stButton > button[data-testid="stBaseButton-secondary"],
     [data-testid="stFormSubmitButton"] > button[kind="secondary"],
@@ -743,48 +762,69 @@ def render_theme_css(mode: str | None = None) -> None:
     }}
     div.stButton > button[kind="secondary"]:hover,
     div.stButton > button[data-testid="stBaseButton-secondary"]:hover,
-    [data-testid="stLinkButton"] > a:hover {{
+    [data-testid="stLinkButton"] > a:hover,
+    [data-testid="stPopover"] > div > button:hover {{
         background-color: var(--sg-brand-soft) !important;
         border-color: var(--sg-brand) !important;
     }}
     div.stButton > button[kind="secondary"]:hover *,
     div.stButton > button[data-testid="stBaseButton-secondary"]:hover *,
-    [data-testid="stLinkButton"] > a:hover * {{
+    [data-testid="stLinkButton"] > a:hover *,
+    [data-testid="stPopover"] > div > button:hover * {{
         color: var(--sg-on-brand-soft) !important;
     }}
 
     div.stButton > button[kind="tertiary"],
     div.stButton > button[data-testid="stBaseButton-tertiary"] {{
         min-height: 44px !important;
-        color: var(--sg-text-secondary) !important;
-        border: var(--sg-bw) solid var(--sg-border-subtle) !important;
+        color: var(--sg-text-primary) !important;
+        border: var(--sg-bw) solid var(--sg-border-default) !important;
         background: var(--sg-bg-surface) !important;
         padding: 0 14px !important;
     }}
     div.stButton > button[kind="tertiary"] *,
     div.stButton > button[data-testid="stBaseButton-tertiary"] * {{
-        color: var(--sg-text-secondary) !important;
+        color: var(--sg-text-primary) !important;
+        font-weight: 600 !important;
+    }}
+    div.stButton > button[kind="tertiary"]:hover,
+    div.stButton > button[data-testid="stBaseButton-tertiary"]:hover {{
+        background: var(--sg-error-bg) !important;
+        border-color: var(--sg-error-text) !important;
+    }}
+    div.stButton > button[kind="tertiary"]:hover *,
+    div.stButton > button[data-testid="stBaseButton-tertiary"]:hover * {{
+        color: var(--sg-error-text) !important;
     }}
 
-    /* Ẩn dòng 'Press Enter to submit form / apply' mặc định của Streamlit để không đè lên chữ trên mobile */
+    /* Ẩn dòng Press Enter mặc định */
     [data-testid="InputInstructions"] {{
         display: none !important;
     }}
 
-    /* Ô nhập liệu & Selectbox tương phản cao cho cả Dark Mode & Easy View */
+    /* Ô nhập liệu & Selectbox nền trắng tinh, viền 1.5px #70826E đạt 4.11:1 */
     [data-testid="stTextInput"] input,
     [data-testid="stNumberInput"] input,
     [data-testid="stTextArea"] textarea,
     [data-testid="stDateInput"] input,
     [data-testid="stTimeInput"] input,
     [data-baseweb="select"] > div {{
-        background-color: var(--sg-bg-subtle) !important;
+        background-color: var(--sg-bg-surface) !important;
         color: var(--sg-text-primary) !important;
         border: var(--sg-bw) solid var(--sg-border-default) !important;
-        border-radius: 10px !important;
+        border-radius: var(--sg-radius-ctrl) !important;
         min-height: var(--sg-touch-min) !important;
         font-family: var(--sg-font) !important;
         font-size: var(--sg-body-size) !important;
+    }}
+    [data-testid="stTextInput"] input:focus,
+    [data-testid="stNumberInput"] input:focus,
+    [data-testid="stTextArea"] textarea:focus,
+    [data-testid="stDateInput"] input:focus,
+    [data-testid="stTimeInput"] input:focus,
+    [data-baseweb="select"] > div:focus-within {{
+        border-color: var(--sg-brand) !important;
+        box-shadow: 0 0 0 3px rgba(27, 107, 58, 0.22) !important;
     }}
     [data-baseweb="select"] span,
     [data-baseweb="select"] div,
@@ -795,21 +835,22 @@ def render_theme_css(mode: str | None = None) -> None:
     [data-baseweb="menu"] {{
         background-color: var(--sg-bg-surface) !important;
         border: var(--sg-bw) solid var(--sg-border-default) !important;
+        border-radius: var(--sg-radius-ctrl) !important;
     }}
     [data-baseweb="popover"] li:hover {{
         background-color: var(--sg-brand-soft) !important;
     }}
 
-    /* Radio / Tabs / Segmented control: CHỈ áp dụng dạng viên thuốc cho mục chọn trong [role="radiogroup"], KHÔNG đụng tiêu đề widget */
+    /* Radio chips tối thiểu 48px, khoảng cách 10-12px chống bấm nhầm */
     [data-testid="stRadio"] [role="radiogroup"] {{
-        gap: var(--sg-gap) 12px !important;
+        gap: 10px 12px !important;
     }}
     [data-testid="stRadio"] [role="radiogroup"] label {{
         background-color: var(--sg-bg-surface) !important;
-        border: var(--sg-bw) solid var(--sg-border-subtle) !important;
-        border-radius: 999px !important;
-        padding: 8px 16px !important;
-        min-height: 44px !important;
+        border: var(--sg-bw) solid var(--sg-border-default) !important;
+        border-radius: var(--sg-radius-ctrl) !important;
+        padding: 8px 15px !important;
+        min-height: 46px !important;
         display: inline-flex !important;
         align-items: center !important;
         cursor: pointer !important;
@@ -817,12 +858,13 @@ def render_theme_css(mode: str | None = None) -> None:
     [data-testid="stRadio"] [role="radiogroup"] label p {{
         color: var(--sg-text-primary) !important;
         font-size: var(--sg-body-size) !important;
+        font-weight: 500 !important;
         margin: 0 !important;
     }}
     [data-testid="stRadio"] [role="radiogroup"] label[data-checked="true"],
     [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {{
         background-color: var(--sg-brand-soft) !important;
-        border-color: var(--sg-brand) !important;
+        border: 2px solid var(--sg-brand) !important;
     }}
     [data-testid="stRadio"] [role="radiogroup"] label[data-checked="true"] p,
     [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) p {{
@@ -830,103 +872,255 @@ def render_theme_css(mode: str | None = None) -> None:
         font-weight: 700 !important;
     }}
 
-    /* Checkbox label giữ chữ rõ, không bị đóng khung */
     [data-testid="stCheckbox"] label p {{
         color: var(--sg-text-primary) !important;
         font-size: var(--sg-body-size) !important;
+        font-weight: 500 !important;
     }}
 
+    /* Tabs */
+    [data-testid="stTabs"] [role="tablist"] {{
+        gap: 8px !important;
+        border-bottom: 1.5px solid var(--sg-border-subtle) !important;
+    }}
     [data-testid="stTabs"] button[role="tab"] {{
         min-height: var(--sg-touch-min) !important;
         font-family: var(--sg-font) !important;
         font-size: var(--sg-body-size) !important;
         font-weight: 600 !important;
         color: var(--sg-text-secondary) !important;
+        padding: 8px 14px !important;
     }}
     [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{
         color: var(--sg-brand) !important;
-        border-bottom-color: var(--sg-brand) !important;
+        border-bottom: 3px solid var(--sg-brand) !important;
         font-weight: 700 !important;
     }}
 
-    [data-testid="stSegmentedControl"] button {{
+    /* Segmented Control (khớp cả stSegmentedControl và stButtonGroup của Streamlit 1.68+) */
+    [data-testid="stSegmentedControl"] button,
+    [data-testid="stButtonGroup"] button {{
         min-height: var(--sg-touch-min) !important;
         font-family: var(--sg-font) !important;
         font-size: var(--sg-body-size) !important;
+        font-weight: 600 !important;
         background-color: var(--sg-bg-surface) !important;
         color: var(--sg-text-primary) !important;
-        border-color: var(--sg-border-default) !important;
+        border: var(--sg-bw) solid var(--sg-border-default) !important;
+        border-radius: var(--sg-radius-ctrl) !important;
     }}
+    [data-testid="stSegmentedControl"] button[kind="segmented_controlActive"],
+    [data-testid="stSegmentedControl"] button[data-testid="stBaseButton-segmented_controlActive"],
     [data-testid="stSegmentedControl"] button[aria-pressed="true"],
-    [data-testid="stSegmentedControl"] button[aria-selected="true"] {{
-        background-color: var(--sg-brand-soft) !important;
-        color: var(--sg-on-brand-soft) !important;
+    [data-testid="stSegmentedControl"] button[aria-selected="true"],
+    [data-testid="stButtonGroup"] button[kind="segmented_controlActive"],
+    [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"],
+    [data-testid="stButtonGroup"] button[aria-pressed="true"],
+    [data-testid="stButtonGroup"] button[aria-selected="true"] {{
+        background-color: var(--sg-brand) !important;
+        color: var(--sg-on-brand) !important;
         border-color: var(--sg-brand) !important;
         font-weight: 700 !important;
     }}
-
-    /* Thông báo ngữ nghĩa (Semantic Alerts) đúng chuẩn tương phản AAA */
-    [data-testid="stAlert"] {{
-        border-radius: 12px !important;
-        border-width: var(--sg-bw) !important;
+    [data-testid="stSegmentedControl"] button[kind="segmented_controlActive"] *,
+    [data-testid="stSegmentedControl"] button[data-testid="stBaseButton-segmented_controlActive"] *,
+    [data-testid="stSegmentedControl"] button[aria-pressed="true"] *,
+    [data-testid="stSegmentedControl"] button[aria-selected="true"] *,
+    [data-testid="stButtonGroup"] button[kind="segmented_controlActive"] *,
+    [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"] *,
+    [data-testid="stButtonGroup"] button[aria-pressed="true"] *,
+    [data-testid="stButtonGroup"] button[aria-selected="true"] * {{
+        color: var(--sg-on-brand) !important;
+        font-weight: 700 !important;
     }}
 
-    /* Bản đồ Folium bo góc mềm */
+    /* Alerts & DataFrames */
+    [data-testid="stAlert"] {{
+        border-radius: var(--sg-radius) !important;
+        border-width: var(--sg-bw) !important;
+    }}
+    [data-testid="stDataFrame"] {{
+        border: var(--sg-bw) solid var(--sg-border-subtle) !important;
+        border-radius: var(--sg-radius) !important;
+        overflow: hidden;
+    }}
+
+    /* Bản đồ Folium viền rõ 1.5px */
     [data-testid="stElementContainer"] iframe[title*="folium"] {{
         border-radius: var(--sg-radius) !important;
         border: var(--sg-bw) solid var(--sg-border-subtle) !important;
     }}
 
-    /* Thành phần thương hiệu & thẻ hành trình dùng chung */
-    .st-key-sg_top_header {{
+    /* ===== NAVBAR ĐỈNH TRANG GỌN 2 DẢI LIỀN KHỐI (XANH ĐỒNG LÚA #1B6B3A + 4 TAB PHẲNG) ===== */
+    .st-key-sg_top_header,
+    .st-key-sg_top_header[data-testid="stVerticalBlockBorderWrapper"] {{
         background: var(--sg-bg-surface) !important;
         border: var(--sg-bw) solid var(--sg-border-subtle) !important;
         border-radius: var(--sg-radius) !important;
-        padding: 14px 18px !important;
+        padding: 0 !important;
+        overflow: hidden !important;
         margin-bottom: 10px !important;
     }}
-    .sg-header-divider {{
-        height: 1px;
-        background: var(--sg-border-subtle);
-        margin: 2px 0;
+    .st-key-sg_top_header > [data-testid="stVerticalBlock"],
+    .st-key-sg_top_header > div > [data-testid="stVerticalBlock"] {{
+        gap: 0 !important;
+    }}
+    .st-key-sg_nav_top {{
+        background: var(--sg-header-bg) !important;
+        color: var(--sg-header-fg) !important;
+        padding: 8px 16px !important;
+    }}
+    .st-key-sg_nav_top [data-testid="stCaptionContainer"],
+    .st-key-sg_nav_top [data-testid="stCaptionContainer"] p,
+    .st-key-sg_nav_top [data-testid="stCaptionContainer"] strong {{
+        color: var(--sg-header-fg) !important;
+        font-size: 13.5px !important;
+        margin: 0 !important;
+        text-align: right !important;
+    }}
+    .st-key-sg_nav_top [data-baseweb="select"] > div {{
+        min-height: 38px !important;
+        background-color: var(--sg-bg-surface) !important;
+        border: 1.5px solid rgba(255, 255, 255, 0.35) !important;
+        border-radius: 8px !important;
+        font-size: 13.5px !important;
+    }}
+    .st-key-sg_nav_top div.stButton > button[kind="tertiary"],
+    .st-key-sg_nav_top div.stButton > button[data-testid="stBaseButton-tertiary"] {{
+        min-height: 38px !important;
+        background: {header_pill_bg} !important;
+        border: 1.5px solid {header_pill_border} !important;
+        border-radius: 8px !important;
+        color: var(--sg-header-fg) !important;
+        font-size: 13.5px !important;
+        padding: 0 12px !important;
+    }}
+    .st-key-sg_nav_top div.stButton > button[kind="tertiary"] *,
+    .st-key-sg_nav_top div.stButton > button[data-testid="stBaseButton-tertiary"] * {{
+        color: var(--sg-header-fg) !important;
+        font-weight: 700 !important;
+    }}
+    .st-key-sg_nav_top div.stButton > button[kind="tertiary"]:hover,
+    .st-key-sg_nav_top div.stButton > button[data-testid="stBaseButton-tertiary"]:hover {{
+        background: rgba(255, 255, 255, 0.28) !important;
+        border-color: #FFFFFF !important;
+    }}
+    .st-key-sg_nav_top div.stButton > button[kind="secondary"],
+    .st-key-sg_nav_top div.stButton > button[data-testid="stBaseButton-secondary"] {{
+        min-height: 38px !important;
+        background: {header_pill_bg} !important;
+        border: 1.5px solid {header_pill_border} !important;
+        border-radius: 8px !important;
+        color: var(--sg-header-fg) !important;
+        font-size: 13.5px !important;
+        padding: 0 12px !important;
+    }}
+    .st-key-sg_nav_top div.stButton > button[kind="secondary"] *,
+    .st-key-sg_nav_top div.stButton > button[data-testid="stBaseButton-secondary"] * {{
+        color: var(--sg-header-fg) !important;
+        font-weight: 700 !important;
+    }}
+    .st-key-sg_nav_top div.stButton > button[kind="secondary"]:hover,
+    .st-key-sg_nav_top div.stButton > button[data-testid="stBaseButton-secondary"]:hover {{
+        background: rgba(255, 255, 255, 0.28) !important;
+        border-color: #FFFFFF !important;
+    }}
+    .st-key-sg_nav_top div.stButton > button[kind="primary"],
+    .st-key-sg_nav_top div.stButton > button[data-testid="stBaseButton-primary"] {{
+        min-height: 38px !important;
+        background: var(--sg-harvest-bg) !important;
+        border: 2px solid var(--sg-harvest) !important;
+        border-radius: 8px !important;
+        color: var(--sg-harvest-text) !important;
+        font-size: 13.5px !important;
+        padding: 0 12px !important;
+    }}
+    .st-key-sg_nav_top div.stButton > button[kind="primary"] *,
+    .st-key-sg_nav_top div.stButton > button[data-testid="stBaseButton-primary"] * {{
+        color: var(--sg-harvest-text) !important;
+        font-weight: 700 !important;
     }}
     .sg-brand-bar {{
         display: flex;
         align-items: center;
-        gap: 14px;
-        padding: 2px 0;
-        background: transparent;
-        border: none;
-        margin-bottom: 0;
+        gap: 10px;
+        min-width: 0;
     }}
     .sg-brand-mark {{
         display: grid;
         place-items: center;
-        width: 48px;
-        height: 48px;
-        border-radius: 14px;
-        background: var(--sg-brand);
-        color: var(--sg-on-brand);
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
+        background: #FFFFFF;
+        color: #1B6B3A;
         font-weight: 800;
-        font-size: 20px;
+        font-size: 15px;
         letter-spacing: -0.5px;
         flex-shrink: 0;
     }}
     .sg-brand-title {{
-        font-size: var(--sg-heading-size);
+        font-size: 1.05rem;
         font-weight: 800;
-        color: var(--sg-text-primary);
-        line-height: 1.25;
+        color: var(--sg-header-fg);
+        line-height: 1.2;
     }}
     .sg-brand-sub {{
-        font-size: var(--sg-caption-size);
-        color: var(--sg-text-secondary);
-        margin-top: 2px;
+        font-size: 12.5px;
+        color: var(--sg-header-sub);
+        margin-top: 1px;
+        font-weight: 500;
     }}
 
+    /* ===== THANH ĐIỀU HƯỚNG PHẲNG 4 MỤC GẮN LIỀN DƯỚI NAVBAR ===== */
+    .st-key-sg_flat_nav {{
+        background: var(--sg-bg-surface) !important;
+        border: none !important;
+        border-top: 1px solid var(--sg-border-subtle) !important;
+        border-radius: 0 !important;
+        padding: 7px 12px !important;
+        margin-bottom: 0 !important;
+    }}
+    .st-key-sg_flat_nav div.stButton > button {{
+        min-height: 40px !important;
+        border-radius: 8px !important;
+        font-size: 0.9rem !important;
+        padding: 4px 10px !important;
+    }}
+    .st-key-sg_flat_nav div.stButton > button[kind="primary"],
+    .st-key-sg_flat_nav div.stButton > button[data-testid="stBaseButton-primary"] {{
+        min-height: 40px !important;
+        background-color: var(--sg-brand-soft) !important;
+        border: 2px solid var(--sg-brand) !important;
+        color: var(--sg-on-brand-soft) !important;
+    }}
+    .st-key-sg_flat_nav div.stButton > button[kind="primary"] *,
+    .st-key-sg_flat_nav div.stButton > button[data-testid="stBaseButton-primary"] * {{
+        color: var(--sg-on-brand-soft) !important;
+        font-weight: 700 !important;
+    }}
+    .st-key-sg_flat_nav div.stButton > button[kind="secondary"],
+    .st-key-sg_flat_nav div.stButton > button[data-testid="stBaseButton-secondary"] {{
+        background-color: var(--sg-bg-canvas) !important;
+        border: 1.5px solid var(--sg-border-subtle) !important;
+        color: var(--sg-text-secondary) !important;
+    }}
+    .st-key-sg_flat_nav div.stButton > button[kind="secondary"] *,
+    .st-key-sg_flat_nav div.stButton > button[data-testid="stBaseButton-secondary"] * {{
+        color: var(--sg-text-secondary) !important;
+        font-weight: 600 !important;
+    }}
+    .st-key-sg_flat_nav div.stButton > button[kind="secondary"]:hover,
+    .st-key-sg_flat_nav div.stButton > button[data-testid="stBaseButton-secondary"]:hover {{
+        background-color: var(--sg-brand-soft) !important;
+        border-color: var(--sg-brand) !important;
+    }}
+
+    /* ===== PHIẾU HÀNH TRÌNH MINH BẠCH (NGUYÊN TẮC 6) ===== */
     .journey-head {{
-        padding: 18px 20px;
-        border: var(--sg-bw) solid var(--sg-border-default);
+        padding: 16px 18px;
+        border: var(--sg-bw) solid var(--sg-border-subtle);
+        border-top: 4px solid var(--sg-brand);
         background: var(--sg-bg-surface);
         border-radius: var(--sg-radius);
         color: var(--sg-text-primary);
@@ -937,14 +1131,22 @@ def render_theme_css(mode: str | None = None) -> None:
         font-weight: 800;
         color: var(--sg-text-primary);
         font-variant-numeric: tabular-nums;
+        font-feature-settings: "tnum" 1;
         line-height: 1.25;
+    }}
+    .sg-fare-hero {{
+        color: var(--sg-accent);
+        font-weight: 800;
+        font-size: 1.125rem;
+        font-variant-numeric: tabular-nums;
+        font-feature-settings: "tnum" 1;
     }}
     .sg-meta-row {{
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: 8px;
-        margin: 6px 0 12px;
+        margin: 8px 0 12px;
         font-size: var(--sg-body-size);
         color: var(--sg-text-secondary);
         font-variant-numeric: tabular-nums;
@@ -955,10 +1157,10 @@ def render_theme_css(mode: str | None = None) -> None:
         gap: 4px;
         background: var(--sg-success-bg);
         color: var(--sg-success-text);
-        border: 1px solid var(--sg-success-text);
-        border-radius: 999px;
+        border: 1.5px solid var(--sg-success-text);
+        border-radius: 8px;
         padding: 2px 10px;
-        font-size: 13px;
+        font-size: 13.5px;
         font-weight: 700;
     }}
     .sg-src-pill {{
@@ -967,50 +1169,58 @@ def render_theme_css(mode: str | None = None) -> None:
         gap: 5px;
         background: var(--sg-brand-soft);
         color: var(--sg-on-brand-soft);
+        border: 1px solid var(--sg-brand);
         border-radius: 999px;
-        padding: 3px 10px;
+        padding: 3px 11px;
         font-size: 13px;
-        font-weight: 600;
+        font-weight: 700;
     }}
     .sg-src-pill.est {{
-        background: var(--sg-bg-subtle);
-        color: var(--sg-text-secondary);
-        border: 1px solid var(--sg-border-subtle);
+        background: var(--sg-harvest-bg);
+        color: var(--sg-harvest-text);
+        border: 1px solid var(--sg-harvest);
     }}
 
+    /* Thẻ Coaching / Gợi ý giờ xuất phát (Normal: Xanh Mạ Non · Exam: Cam Nhạt) */
     .sg-coach-card {{
-        background: var(--sg-info-bg);
-        color: var(--sg-info-text);
-        border: var(--sg-bw) solid var(--sg-border-default);
+        background: var(--sg-brand-soft);
+        color: var(--sg-on-brand-soft);
+        border: var(--sg-bw) solid var(--sg-brand);
         border-left: 5px solid var(--sg-brand);
         border-radius: var(--sg-radius);
         padding: 15px 18px;
         margin: 8px 0 12px;
         font-variant-numeric: tabular-nums;
     }}
-    .sg-opt-card {{
-        border-radius: var(--sg-radius);
-        padding: 12px 14px;
-        margin-bottom: 8px;
+    .sg-coach-card.is-exam {{
+        background: var(--sg-accent-soft);
+        color: var(--sg-accent-hover);
+        border: var(--sg-bw) solid var(--sg-accent);
+        border-left: 5px solid var(--sg-accent);
+    }}
+    .sg-coach-time {{
+        display: inline-block;
+        padding: 2px 10px;
+        border-radius: 8px;
         background: var(--sg-bg-surface);
-        border: var(--sg-bw) solid var(--sg-border-subtle);
-        color: var(--sg-text-primary);
+        color: var(--sg-accent);
+        border: 1.5px solid var(--sg-accent);
         font-variant-numeric: tabular-nums;
+        font-weight: 800;
     }}
-    .sg-opt-card.active {{
-        border: 2px solid var(--sg-brand);
-        background: var(--sg-brand-soft);
-        color: var(--sg-on-brand-soft);
-    }}
+
+    /* Thẻ chọn phương án ngang kiểu bảng 3 bậc (Xanh Mạ Non + viền 2px #1B6B3A khi đang chọn) */
     .st-key-sg_opt_cards div.stButton > button {{
         white-space: normal !important;
         text-align: left !important;
         justify-content: flex-start !important;
         align-items: flex-start !important;
         height: auto !important;
+        min-height: 92px !important;
         padding: 12px 14px !important;
         border-radius: var(--sg-radius) !important;
-        line-height: 1.4 !important;
+        line-height: 1.42 !important;
+        font-variant-numeric: tabular-nums !important;
     }}
     .st-key-sg_opt_cards div.stButton > button [data-testid="stMarkdownContainer"],
     .st-key-sg_opt_cards div.stButton > button [data-testid="stMarkdownContainer"] p {{
@@ -1019,6 +1229,7 @@ def render_theme_css(mode: str | None = None) -> None:
         text-overflow: clip !important;
         text-align: left !important;
         font-weight: 500 !important;
+        font-variant-numeric: tabular-nums !important;
     }}
     .st-key-sg_opt_cards div.stButton > button[kind="primary"],
     .st-key-sg_opt_cards div.stButton > button[data-testid="stBaseButton-primary"] {{
@@ -1036,24 +1247,30 @@ def render_theme_css(mode: str | None = None) -> None:
         border: var(--sg-bw) solid var(--sg-border-subtle) !important;
         color: var(--sg-text-primary) !important;
     }}
+    .st-key-sg_opt_cards div.stButton > button[kind="secondary"]:hover,
+    .st-key-sg_opt_cards div.stButton > button[data-testid="stBaseButton-secondary"]:hover {{
+        border-color: var(--sg-brand) !important;
+        background-color: var(--sg-brand-soft) !important;
+    }}
 
+    /* Chuỗi chặng & thẻ từng chặng */
     .sg-stepper {{
         display: flex;
         align-items: center;
         flex-wrap: wrap;
         gap: 8px;
         padding: 12px 14px;
-        background: var(--sg-bg-subtle);
+        background: var(--sg-bg-surface);
         border: var(--sg-bw) solid var(--sg-border-subtle);
-        border-radius: 12px;
+        border-radius: var(--sg-radius);
         margin: 8px 0 12px;
     }}
 
     .sg-leg-card {{
         background: var(--sg-bg-surface);
         border: var(--sg-bw) solid var(--sg-border-subtle);
-        border-radius: 12px;
-        padding: 12px 14px;
+        border-radius: var(--sg-radius);
+        padding: 13px 15px;
         margin: 8px 0;
         color: var(--sg-text-primary);
         font-variant-numeric: tabular-nums;
@@ -1063,8 +1280,152 @@ def render_theme_css(mode: str | None = None) -> None:
         border-radius: var(--sg-radius);
         padding: 16px 18px;
         margin-bottom: 12px;
-        border: var(--sg-bw) solid var(--sg-border-default);
+        border: var(--sg-bw) solid var(--sg-border-subtle);
         font-variant-numeric: tabular-nums;
+    }}
+
+    /* Hộp ghi chú Vàng Rơm Nhạt (#FEF7DC + chữ Nâu Đất #78350F) */
+    .sg-harvest-tip {{
+        background: var(--sg-harvest-bg);
+        color: var(--sg-harvest-text);
+        border: 1.5px solid var(--sg-harvest);
+        border-radius: var(--sg-radius-ctrl);
+        padding: 11px 14px;
+        margin: 8px 0;
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 1.48;
+    }}
+
+    /* ===== DASHBOARD ĐỒNG XANH MINH BẠCH (4 KPI MÀU NGỮ NGHĨA + THẺ BIỂU ĐỒ) ===== */
+    .st-key-sg_dash_kpis [data-testid="stMetric"] {{
+        min-height: 124px !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        padding: 15px 16px !important;
+    }}
+    .st-key-sg_dash_kpis [data-testid="stMetricDelta"] {{
+        font-size: 13px !important;
+        font-weight: 600 !important;
+        color: var(--sg-text-secondary) !important;
+        background: transparent !important;
+        padding: 0 !important;
+    }}
+    .st-key-sg_dash_kpis [data-testid="stMetricDelta"] svg {{
+        display: none !important;
+    }}
+    .st-key-sg_dash_kpis [data-testid="stColumn"]:nth-child(1) [data-testid="stMetric"] {{
+        border-top: 4px solid var(--sg-brand) !important;
+    }}
+    .st-key-sg_dash_kpis [data-testid="stColumn"]:nth-child(1) [data-testid="stMetricValue"] {{
+        color: var(--sg-brand) !important;
+    }}
+    .st-key-sg_dash_kpis [data-testid="stColumn"]:nth-child(2) [data-testid="stMetric"] {{
+        border-top: 4px solid var(--sg-success-text) !important;
+    }}
+    .st-key-sg_dash_kpis [data-testid="stColumn"]:nth-child(2) [data-testid="stMetricValue"] {{
+        color: var(--sg-success-text) !important;
+    }}
+    .st-key-sg_dash_kpis [data-testid="stColumn"]:nth-child(3) [data-testid="stMetric"] {{
+        border-top: 4px solid var(--sg-info-text) !important;
+    }}
+    .st-key-sg_dash_kpis [data-testid="stColumn"]:nth-child(3) [data-testid="stMetricValue"] {{
+        color: var(--sg-info-text) !important;
+    }}
+    .st-key-sg_dash_kpis [data-testid="stColumn"]:nth-child(4) [data-testid="stMetric"] {{
+        border-top: 4px solid var(--sg-accent) !important;
+    }}
+    .st-key-sg_dash_kpis [data-testid="stColumn"]:nth-child(4) [data-testid="stMetricValue"] {{
+        color: var(--sg-accent) !important;
+    }}
+
+    .sg-dash-card-head {{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding-bottom: 10px;
+        margin-bottom: 6px;
+        border-bottom: 1px solid var(--sg-border-subtle);
+    }}
+    .sg-dash-card-title {{
+        font-size: 1.0625rem;
+        font-weight: 700;
+        color: var(--sg-text-primary);
+        line-height: 1.3;
+    }}
+    .sg-dash-card-sub {{
+        font-size: 13px;
+        color: var(--sg-text-secondary);
+        margin-top: 2px;
+    }}
+    .sg-dash-pill {{
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 11px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        background: var(--sg-brand-soft);
+        color: var(--sg-on-brand-soft);
+        border: 1px solid var(--sg-brand);
+    }}
+    .sg-dash-pill.is-blue {{
+        background: var(--sg-info-bg);
+        color: var(--sg-info-text);
+        border-color: var(--sg-info-text);
+    }}
+    .sg-dash-pill.is-orange {{
+        background: var(--sg-accent-soft);
+        color: var(--sg-accent-hover);
+        border-color: var(--sg-accent);
+    }}
+    .sg-dash-pill.is-gold {{
+        background: var(--sg-harvest-bg);
+        color: var(--sg-harvest-text);
+        border-color: var(--sg-harvest);
+    }}
+
+    /* Thẻ Insight trên Dashboard */
+    .sg-insight-card {{
+        background: var(--sg-bg-surface);
+        border: var(--sg-bw) solid var(--sg-border-subtle);
+        border-left: 4px solid var(--sg-brand);
+        border-radius: var(--sg-radius);
+        padding: 14px 16px;
+        min-height: 112px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        color: var(--sg-text-primary);
+        font-variant-numeric: tabular-nums;
+    }}
+    .sg-insight-card.is-warn {{
+        background: var(--sg-accent-soft);
+        border-color: var(--sg-accent);
+        border-left-color: var(--sg-accent);
+        color: var(--sg-accent-hover);
+    }}
+    .sg-insight-card.is-info {{
+        background: var(--sg-info-bg);
+        border-color: var(--sg-info-text);
+        border-left-color: var(--sg-info-text);
+        color: var(--sg-info-text);
+    }}
+
+    /* Thẻ Đăng nhập gọn gàng */
+    .sg-auth-banner {{
+        background: var(--sg-brand-soft);
+        border: var(--sg-bw) solid var(--sg-brand);
+        border-radius: var(--sg-radius);
+        padding: 14px 16px;
+        margin-bottom: 12px;
+        color: var(--sg-on-brand-soft);
     }}
 
     [data-testid="stVerticalBlock"] {{
@@ -1073,11 +1434,16 @@ def render_theme_css(mode: str | None = None) -> None:
 
     @media (max-width: 640px) {{
         .block-container {{
-            padding-left: 0.9rem !important;
-            padding-right: 0.9rem !important;
+            padding-left: 0.75rem !important;
+            padding-right: 0.75rem !important;
+            padding-top: 0.45rem !important;
         }}
-        .sg-brand-bar {{
-            padding: 10px 12px;
+        .st-key-sg_nav_top {{
+            padding: 8px 12px !important;
+        }}
+        .st-key-sg_nav_top [data-testid="stCaptionContainer"],
+        .st-key-sg_nav_top [data-testid="stCaptionContainer"] p {{
+            text-align: left !important;
         }}
     }}
     </style>
@@ -1093,7 +1459,7 @@ def render_voice_and_share_bar(
 ) -> None:
     """
     Thanh tiện ích trợ năng & an toàn gia đình:
-    - 🔊 Đọc hướng dẫn tiếng Việt (Web Speech API, không cần mạng ngoài)
+    - 🔊 Đọc hướng dẫn tiếng Việt (Web Speech API)
     - 📤 Gửi lịch trình / vị trí cho người thân (Web Share API / Sao chép 1 chạm)
     """
     tk = get_tokens(theme_mode)
@@ -1121,14 +1487,14 @@ def render_voice_and_share_bar(
       }}
       .btn-row {{
         display: flex;
-        gap: 8px;
+        gap: 10px;
         align-items: center;
       }}
       button {{
         flex: 1;
         min-height: {touch};
         padding: 8px 12px;
-        border-radius: 12px;
+        border-radius: 10px;
         border: {bw} solid {c['borderDefault']};
         background: {c['bgSurface']};
         color: {c['textPrimary']};
@@ -1140,7 +1506,12 @@ def render_voice_and_share_bar(
         align-items: center;
         justify-content: center;
         gap: 6px;
-        transition: background 0.15s, border-color 0.15s;
+        transition: background 0.14s, border-color 0.14s, color 0.14s;
+      }}
+      button.share-btn {{
+        border-color: {c['semanticInfoText']};
+        color: {c['semanticInfoText']};
+        background: {c['semanticInfoBg']};
       }}
       button:hover {{
         background: {c['brandPrimarySoft']};
@@ -1148,9 +1519,9 @@ def render_voice_and_share_bar(
         border-color: {c['brandPrimary']};
       }}
       button.speaking {{
-        background: {c['accentWayfinding']};
-        color: {c['accentOnWayfinding']};
-        border-color: {c['accentWayfindingBorder']};
+        background: {c['harvestBg']};
+        color: {c['harvestText']};
+        border-color: {c['harvestGold']};
       }}
       button.copied {{
         background: {c['semanticSuccessBg']};
@@ -1182,7 +1553,7 @@ def render_voice_and_share_bar(
     <body>
       <div class="btn-row">
         <button id="speakBtn_{key_suffix}" type="button">🔊 Đọc hướng dẫn</button>
-        <button id="shareBtn_{key_suffix}" type="button">📤 Gửi người thân</button>
+        <button id="shareBtn_{key_suffix}" class="share-btn" type="button">📤 Gửi người thân</button>
       </div>
       <div id="fbRow_{key_suffix}" class="fb-row">
         <span id="fbMsg_{key_suffix}"></span>

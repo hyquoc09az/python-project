@@ -441,9 +441,11 @@ class AppUITests(unittest.TestCase):
 
     def test_ui_senior_ux_nav_easy_view_cancel_and_stats_default(self) -> None:
         at = self._login("huy", "huy123")
-        # 1. Thông báo chào mừng sau đăng nhập vẫn còn qua rerun + không còn 4 ô điều hướng trên đầu
+        # 1. Thông báo chào mừng sau đăng nhập vẫn còn qua rerun + thanh điều hướng phẳng 4 mục trên đỉnh trang
         self.assertTrue(any("Xin chào" in s.value for s in at.success))
-        self.assertFalse(any(b.label in ("🧭 Tìm đường", "📊 Thống kê", "🔎 Tra cứu tuyến") for b in at.button))
+        self.assertTrue(any(b.label == "✓ 🧭 Tìm đường" for b in at.button))
+        for expected_nav in ("🚌 Chuyến của tôi", "📊 Thống kê", "🔎 Tra cứu tuyến"):
+            self.assertTrue(any(b.label == expected_nav for b in at.button))
 
         # 2. Nút bật nhanh 'Aa Chữ to & Rõ' ngay trên header
         easy_btn = next(b for b in at.button if b.label == "Aa Chữ to & Rõ")
@@ -452,14 +454,16 @@ class AppUITests(unittest.TestCase):
         self.assertEqual(at.session_state["ui_theme_mode"], "easyViewHighContrast")
         self.assertTrue(any(b.label == "✓ Đang bật Chữ to" for b in at.button))
 
-        # 3. Chuyển sang Thống kê qua sidebar (mặc định lọc nhật ký thực tế)
-        at.sidebar.radio[0].set_value("dashboard").run()
+        # 3. Chuyển sang Thống kê qua thanh điều hướng phẳng (mặc định lọc nhật ký thực tế)
+        next(b for b in at.button if b.label == "📊 Thống kê").click().run()
         self.assertFalse(at.exception, at.exception)
+        self.assertEqual(at.session_state["nav_page"], "dashboard")
         self.assertEqual(at.session_state["dash_source_filter"], "real")
 
-        # 4. Chuyển sang Chuyến của tôi qua sidebar
-        at.sidebar.radio[0].set_value("my_trips").run()
+        # 4. Chuyển sang Chuyến của tôi qua thanh điều hướng phẳng
+        next(b for b in at.button if b.label == "🚌 Chuyến của tôi").click().run()
         self.assertFalse(at.exception, at.exception)
+        self.assertEqual(at.session_state["nav_page"], "my_trips")
         # Form sửa/xóa không dựng sẵn khi chưa bấm '✏️ Sửa / Xóa'
         self.assertFalse(any(c.label == "Xác nhận xóa chuyến đi này" for c in at.checkbox))
 
