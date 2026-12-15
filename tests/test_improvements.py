@@ -31,6 +31,7 @@ from src.services.trip_manager import (
     complete_trip,
     create_manual_trip,
     create_planned_trip,
+    get_trip,
     is_planned_trip_overdue,
     list_trips,
     split_planned_trips,
@@ -617,17 +618,17 @@ class ReviewFixesAndUpgradesTests(unittest.TestCase):
         desc = describe_point(10.7706, 106.69738)
         self.assertIn("Bến Thành", desc)
 
-        # Hủy chuyến đang đi trả về trạng thái planned sạch
+        # Hủy chuyến đang đi xóa luôn chuyến đó (không giữ lại ở mục Dự kiến)
         u = create_user(self.engine, "u_cancel", "Cancel User", "pass1234")
         planned = create_manual_trip(
             self.engine, u["id"], route_label="A → B", origin_name="A", dest_name="B", status="planned"
         )
         started, _ = start_trip(self.engine, u["id"], planned["id"])
         self.assertEqual(started["status"], "in_progress")
-        reverted = cancel_active_trip(self.engine, u["id"], planned["id"])
-        self.assertEqual(reverted["status"], "planned")
-        self.assertIsNone(reverted["started_at"])
-        self.assertIsNone(reverted["actual_minutes"])
+        cancelled = cancel_active_trip(self.engine, u["id"], planned["id"])
+        self.assertEqual(cancelled["status"], "cancelled")
+        self.assertIsNone(get_trip(self.engine, u["id"], planned["id"]))
+        self.assertEqual(list_trips(self.engine, u["id"], status="all"), [])
 
 
 if __name__ == "__main__":

@@ -663,7 +663,7 @@ def cancel_active_trip(
     user_id: int,
     trip_id: int,
 ) -> dict[str, Any]:
-    """Hủy chuyến đang đi (trả về trạng thái Dự kiến để tránh tạo bản ghi 0 phút làm sai thống kê)."""
+    """Hủy và xóa luôn chuyến đang đi (gồm cả bản ghi dự kiến và các chặng liên quan)."""
     with engine.begin() as conn:
         row = conn.execute(select(trips).where(trips.c.id == trip_id)).mappings().first()
         if row is None:
@@ -673,21 +673,11 @@ def cancel_active_trip(
         if row["status"] != "in_progress":
             raise ValueError("Chỉ có thể hủy chuyến đang ở trạng thái Đang đi.")
 
-        conn.execute(
-            update(trips)
-            .where(trips.c.id == trip_id)
-            .values(
-                status="planned",
-                started_at=None,
-                ended_at=None,
-                actual_minutes=None,
-                wait_minutes=None,
-                actual_fare_vnd=None,
-                updated_at=now_vn(),
-            )
-        )
-        updated = dict(conn.execute(select(trips).where(trips.c.id == trip_id)).mappings().one())
-        return _attach_legs(conn, updated)
+        cancelled = _attach_legs(conn, dict(row))
+        cancelled["status"] = "cancelled"
+        conn.execute(delete(trip_legs).where(trip_legs.c.trip_id == trip_id))
+        conn.execute(delete(trips).where(trips.c.id == trip_id))
+        return cancelled
 
 
 def complete_trip(

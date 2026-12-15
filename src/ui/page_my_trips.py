@@ -468,7 +468,7 @@ if hasattr(st, "dialog"):
             ):
                 cancel_active_trip(engine, user_id, trip_id)
                 _reset_planner_after_trip_change()
-                _set_flash("info", f"Đã hủy chuyến đang đi #{trip_id} và đưa lại về mục Dự kiến.")
+                _set_flash("info", f"Đã hủy chuyến đang đi #{trip_id} và xóa khỏi mục Dự kiến.")
                 _rerun_app()
 
 
@@ -604,7 +604,7 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 cancel_active_trip(engine, user_id, active_trip["id"])
                 st.session_state.pop(confirm_key, None)
                 _reset_planner_after_trip_change()
-                _set_flash("info", f"Đã hủy chuyến đang đi #{active_trip['id']} và đưa lại về mục Dự kiến.")
+                _set_flash("info", f"Đã hủy chuyến đang đi #{active_trip['id']} và xóa khỏi mục Dự kiến.")
                 st.rerun()
 
             if done_clicked:
@@ -683,7 +683,7 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                         cancel_active_trip(engine, user_id, active_trip["id"])
                         st.session_state.pop(confirm_key, None)
                         _reset_planner_after_trip_change()
-                        _set_flash("info", f"Đã hủy chuyến đang đi #{active_trip['id']} và đưa lại về mục Dự kiến.")
+                        _set_flash("info", f"Đã hủy chuyến đang đi #{active_trip['id']} và xóa khỏi mục Dự kiến.")
                         st.rerun()
 
     elif upcoming_trips:
@@ -942,7 +942,7 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                         if st.button("❌ Hủy chuyến đang đi", key=f"cancel_list_{t['id']}", width="stretch"):
                             cancel_active_trip(engine, user_id, t["id"])
                             _reset_planner_after_trip_change()
-                            _set_flash("info", f"Đã hủy chuyến đang đi #{t['id']} và đưa lại về Dự kiến.")
+                            _set_flash("info", f"Đã hủy chuyến đang đi #{t['id']} và xóa khỏi mục Dự kiến.")
                             st.rerun()
                 with act2:
                     if st.button("🔁 Đi lại chuyến này", key=f"replay_{t['id']}", width="stretch"):
