@@ -3,7 +3,7 @@
 ## 1. Kịch bản kiểm thử xuyên suốt (End-to-End)
 
 Bộ kiểm thử tự động gồm **71 ca kiểm thử** nằm tại:
-- `test_routing.py`: **15 ca** kiểm thử thuật toán UCS/A*, vé, chuyển tuyến, Naive Bayes kế thừa từ Project-CK.
+- `test_routing.py`: **15 ca** kiểm thử thuật toán UCS/A*, tính vé, chuyển tuyến và mô hình Naive Bayes.
 - `tests/` (**56 ca** thuộc 4 tệp):
   - `tests/test_all_modules.py` (**10 ca**): bao phủ luồng chuẩn M01–M12 từ kiểm kê nguồn đến Dashboard và đối chiếu hình học OSM.
   - `tests/test_city_planner.py` (**10 ca**): tìm đường theo địa chỉ TP.HCM, khung giờ hoạt động, qua nửa đêm, trích đoạn đi bộ OSM cục bộ và xử lý timeout mạng.

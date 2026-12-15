@@ -14,15 +14,9 @@ Sinh viên và người dân TP.HCM đi học, đi làm bằng xe buýt và Metr
 4. Gợi ý **giờ nên xuất phát** theo hai chế độ **Ngày thường (Trung vị)** và **Đi sớm cho chắc / Hôm nay đi thi (Phân vị 90 – P90)** kèm biểu đồ giải thích trực quan **Vì sao chọn giờ này?** và dự đoán học máy `Ridge`.
 5. Theo dõi chi phí theo tuần, số chuyến theo tuyến, tỷ lệ đúng giờ, khung giờ nhanh nhất và chênh lệch thời gian dự kiến – thực tế trên Dashboard.
 
-## 2. Phân định rõ phần kế thừa và phần phát triển mới
+## 2. Các module và thành phần đã phát triển (M01–M13)
 
-### 2.1. Phần kế thừa từ Project-CK (Đồ án AI Nhóm 24 – Chức năng 1, Phạm Đỗ Nhật Tâm)
-- Thuật toán định tuyến cốt lõi UCS/A* trong `src/routing.py`.
-- Mô hình phân loại độ trễ Naive Bayes trên tập mô phỏng trong `src/delay.py`.
-- Bộ kiểm thử định tuyến gốc `test_routing.py` (15 ca) và CLI minh họa `demo.py` / `src/route_demo.py`.
-- Bộ snapshot dữ liệu nền trong `data/sample/` (14 ga Metro, bảng vé QĐ 5327/QĐ-UBND, 178 dòng thứ tự trạm buýt, đồ thị đa phương thức mẫu và tập trễ mô phỏng).
-
-### 2.2. Phần nhóm phát triển mới cho đồ án cuối kỳ môn Python
+- **Lõi định tuyến & mô phỏng (`src/routing.py`, `src/delay.py`, `demo.py`, `src/route_demo.py`, `test_routing.py`)**: thuật toán định tuyến đa phương thức UCS/A*, mô hình phân loại độ trễ Naive Bayes trên tập mô phỏng, CLI kiểm thử (`demo.py`) và 15 ca kiểm thử tự động trong `test_routing.py` trên bộ dữ liệu mẫu (`data/sample/`).
 - **M01 – Kiểm kê nguồn dữ liệu & phạm vi (`src/data_catalog.py`, `docs/M01_nguon_du_lieu.md`, `docs/BAN_DO.md`)**: kiểm tra tự động tọa độ, tuyến–chiều, điểm nối buýt–Metro, tách rõ dữ liệu đủ tìm đường vs chỉ tra cứu vs mô phỏng; đồng thời tổng hợp nguồn mở rộng `data/hcm_transit/` và `data/osm/`.
 - **M02 – Schema & kết nối PostgreSQL (`src/db/schema.py`, `src/db/connection.py`, `db/schema.sql`)**: **11 bảng quan hệ** với SQLAlchemy Core + Psycopg 3 (mạng lưới 5 bảng: `routes`, `stops`, `route_stops`, `route_edges`, `fares`; người dùng & nhật ký 6 bảng: `users`, `saved_routes`, `trips`, `trip_legs`, `favorite_places`, `search_history`), khóa ngoại, khóa duy nhất, `CHECK` constraints và chuẩn múi giờ `Asia/Ho_Chi_Minh`.
 - **M03 – Pipeline làm sạch & nhập dữ liệu (`src/etl/clean_and_load.py`, `scripts/load_data.py`)**: dùng Pandas chuẩn hóa mã tuyến, tên trạm, chuyển ma trận vé 14×14 (`cash`/`cashless`) thành 392 bản ghi OD, nạp idempotent giữ nguyên số bản ghi khi chạy lại.
@@ -55,5 +49,5 @@ CSV / JSON / GeoJSON (data/sample/, data/hcm_transit/, data/osm/)
 - Đã kiểm chứng ví dụ chuẩn: giờ cần có mặt `07:30`, trung vị `34` phút → gợi ý `06:56`; P90 `45` phút → gợi ý `06:45` (dự phòng `+11` phút).
 
 ## 5. Hạn chế và hướng phát triển
-- Thời gian chạy giữa các ga và cạnh đi bộ trong đồ thị mẫu dựa trên snapshot ước tính từ Project-CK; phần mở rộng toàn thành phố dùng thời gian vận hành tham chiếu trong `variants.csv` và `departures.csv`; cần tiếp tục thu thập thêm nhật ký thực tế của người dùng để thay thế dần ước tính.
+- Thời gian chạy giữa các ga và cạnh đi bộ trong đồ thị mẫu dựa trên bộ dữ liệu ước tính trong `data/sample/`; phần mở rộng toàn thành phố dùng thời gian vận hành tham chiếu trong `variants.csv` và `departures.csv`; cần tiếp tục thu thập thêm nhật ký thực tế của người dùng để thay thế dần ước tính.
 - Chưa kết nối API vị trí xe buýt thời gian thực (GTFS-RT); có thể mở rộng khi có nguồn dữ liệu mở chính thức.

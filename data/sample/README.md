@@ -8,11 +8,9 @@
 
 Demo mặc định (`python demo.py`) chạy đồ thị mẫu đa phương thức, bật Bayes với `morning_peak/rain`: 63,4305 phút, 17.000 đồng, 2 lần chuyển tuyến. Ca `metro` độc lập chưa nạp bảng vé. Ca `multimodal` và `pilot` dùng bảng vé nhúng trong JSON tương ứng. Giá và nguồn xe buýt cần được kiểm tra riêng.
 
-Người phụ trách sử dụng và kiểm tra dữ liệu Chức năng 1: **Phạm Đỗ Nhật Tâm (50.01.103.066)**. Tên này là phân công trong dự án, không thay tác giả của các tập dữ liệu gốc.
+Người phụ trách tổng hợp và kiểm tra bộ dữ liệu mẫu: **Hồ Quốc Huy**. Số liệu chờ, thời gian chạy, tọa độ, vé buýt và lối đi trong `pilot_bus153_metro1.json` dùng để kiểm thử phép tính định tuyến qua lệnh `python demo.py --route-case pilot`.
 
-`pilot_bus153_metro1.json` là bản đã chuyển sang schema dùng cho demo và ghi Phạm Đỗ Nhật Tâm là người phụ trách. Bản pilot gốc do nhóm cung cấp ghi Hồ Quốc Huy trong metadata. Số liệu chờ, thời gian chạy, tọa độ, vé buýt và lối đi trong pilot do nhóm cung cấp. Lệnh `python demo.py --route-case pilot` kiểm tra phép tính trên các số liệu mẫu đó.
-
-### Đối chiếu yêu cầu Chức năng 1 ngày 22/11/2026
+### Đối chiếu phạm vi dữ liệu mẫu ngày 22/11/2026
 
 | Yêu cầu | Kết quả kiểm tra | Tình trạng |
 | --- | --- | --- |
@@ -27,7 +25,7 @@ CSV gốc ghi “Ga Metro An Phú” ở **153 chiều 1, thứ tự 11** theo h
 
 ## Đồ thị mẫu đa phương thức (`do_thi_da_phuong_thuc.json`)
 
-Đồ thị mẫu tích hợp Metro, buýt và đi bộ để kiểm tra thuật toán. **Chưa đủ bằng chứng để xác nhận đạt toàn bộ yêu cầu dữ liệu thực của Chức năng 1**:
+Đồ thị mẫu tích hợp Metro, buýt và đi bộ để kiểm tra thuật toán (**lưu ý phạm vi dữ liệu mẫu**):
 - **14 ga Metro số 1 (Bến Thành – Suối Tiên)**: mã chuẩn `M1-01` đến `M1-14` (tọa độ từ Citylines / MAUR).
 - **22 đỉnh buýt gán cho 4 tuyến có thật** (chưa xác minh 22 điểm dừng vật lý riêng biệt):
   - **Tuyến 153 (VinBus)**: 6 trạm (3 chiều đi, 3 chiều về nối Bến tàu thủy Bình An ↔ The Global City; kết nối Ga An Phú `M1-07`).

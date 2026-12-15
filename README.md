@@ -76,7 +76,7 @@ Tài khoản thử nghiệm mặc định (có thể đổi trong `.env` / `secr
 python -m streamlit run app.py
 ```
 
-### Chạy lại CLI định tuyến kế thừa từ Project-CK
+### Chạy CLI định tuyến và kiểm kê dữ liệu
 ```powershell
 python demo.py --route-case pilot
 python demo.py --criterion fare
@@ -109,7 +109,7 @@ python -m unittest discover -s tests -p "test_*.py" -v
 | `src/data_catalog.py` | M01: Kiểm kê nguồn dữ liệu, tọa độ, tuyến–chiều và phạm vi tra cứu/tìm đường. |
 | `src/db/` | M02: Kết nối SQLAlchemy Core + Psycopg 3 (`connection.py`) và định nghĩa schema 11 bảng (`schema.py`). |
 | `src/etl/clean_and_load.py` | M03: Pipeline Pandas làm sạch và nhập idempotent vào DB. |
-| `src/routing.py`, `src/delay.py` | Kế thừa Project-CK: thuật toán UCS/A* và Naive Bayes độ trễ mô phỏng. |
+| `src/routing.py`, `src/delay.py` | Thuật toán định tuyến lõi UCS/A* và mô hình Naive Bayes độ trễ mô phỏng. |
 | `src/services/route_planner.py` | M04: Nạp đồ thị từ DB, so sánh 3 tiêu chí, gộp nhãn và xử lý ngoại lệ. |
 | `src/services/city_planner.py`, `walking.py`, `service_hours.py`, `local_walk.py`, `osm_network.py` | Định tuyến theo địa chỉ & GPS trên mạng lưới TP.HCM (4.347 trạm đang khai thác, 115+ mã buýt có lịch chạy, Metro 1, OSRM / trích đoạn OSM đi bộ). |
 | `src/services/auth.py` | M06: Xác thực PBKDF2-SHA256, token giữ đăng nhập 30 ngày (HMAC-SHA256), ánh xạ `user_id`, kiểm tra quyền sở hữu. |

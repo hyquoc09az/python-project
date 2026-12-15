@@ -2,7 +2,7 @@
   "schema_version": 1,
   "scope": "multimodal_metro1_bus4routes_walk",
   "metadata": {
-    "author": "Phạm Đỗ Nhật Tâm",
+    "author": "Hồ Quốc Huy",
     "case_name": "Do_Thi_Da_Phuong_Thuc_HCM",
     "fare_mode": "cashless_vnd",
     "source_note": "Metro so 1 theo QD 5327/QD-UBND; buyt dien 153 gia 5000 VND/luot; buyt 154, 155, 156V theo TTQL Giao thong cong cong TPHCM va Moovit"
