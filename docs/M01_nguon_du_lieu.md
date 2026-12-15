@@ -46,3 +46,5 @@ Tài liệu này chốt bộ dữ liệu đầu tiên từ snapshot `Project-CK`
 - `fares`: `route_code` (FK), `fare_type` (`flat`|`od`), `payment_method` (`cash`|`cashless`), `origin_stop_code` (FK nullable cho `flat`), `dest_stop_code` (FK nullable cho `flat`), `amount_vnd`, `source_note`.
 
 Chạy kiểm kê tự động: `python -m src.data_catalog` → sinh `data/catalog/data_sources.json`.
+
+> **Ghi chú đồng bộ:** Ngoài 5 bảng mạng lưới trên, schema CSDL hoàn chỉnh (`db/schema.sql`, `src/db/schema.py`) có tổng cộng **11 bảng** (gồm thêm `users`, `saved_routes`, `trips`, `trip_legs`, `favorite_places`, `search_history`). Các tập dữ liệu mở rộng phục vụ tra cứu và tìm đường theo địa chỉ tại TP.HCM (`data/hcm_transit/`, `data/osm/`) được mô tả chi tiết tại [docs/BAN_DO.md](BAN_DO.md) và [data/osm/README.md](../data/osm/README.md).
