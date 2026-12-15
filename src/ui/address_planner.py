@@ -365,9 +365,9 @@ def _render_clickable_option_cards(options: list[dict], opt_state_key: str) -> i
             )
             walk_m = opt.get("walk_meters", 0)
             is_active = i == selected_idx
-            prefix = "✓ " if is_active else ""
+            status_line = "✓ Đang chọn · " if is_active else ""
             card_label = (
-                f"{prefix}**{opt['merged_label']}**  \n"
+                f"{status_line}**{opt['merged_label']}**  \n"
                 f"**{math.ceil(opt['minutes'])} phút**  \n"
                 f"{fare_txt} · {opt['transfers']} chuyển · 🚶 {walk_m} m"
             )

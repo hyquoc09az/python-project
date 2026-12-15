@@ -67,16 +67,16 @@ def build_departure_explanation_figure(
             )
         )
 
-        # Vùng dự phòng (P50 -> P90) dùng tông Vàng Chỉ Dẫn bán trong suốt
+        # Vùng dự phòng (P50 -> P90) dùng tông Vàng Lúa Chín (#EAB308) bán trong suốt
         if median_min is not None and p90_min is not None and p90_min > median_min:
             fig.add_hrect(
                 y0=median_min,
                 y1=p90_min,
-                fillcolor="rgba(245, 184, 0, 0.22)",
+                fillcolor="rgba(234, 179, 8, 0.22)",
                 line_width=0,
                 annotation_text=f"Dự phòng +{p90_min - median_min:.1f} phút",
                 annotation_position="top right",
-                annotation_font=dict(size=12, color=c["accentActionOrange"]),
+                annotation_font=dict(size=12, color=c["harvestText"]),
             )
 
         if median_min is not None:

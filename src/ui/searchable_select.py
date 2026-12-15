@@ -57,25 +57,25 @@ _CSS = """
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  background: var(--ss-subtle, #EBF2F0);
-  color: var(--ss-text, #0F172A);
-  border: var(--ss-bw, 1px) solid var(--ss-border, #64748B);
+  background: var(--ss-surface, #FFFFFF);
+  color: var(--ss-text, #162019);
+  border: var(--ss-bw, 1.5px) solid var(--ss-border, #70826E);
   border-radius: 10px;
   font-family: inherit;
   font-size: var(--ss-body-size, 16px);
   font-weight: 500;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 .ss-trigger:hover {
-  border-color: var(--ss-brand, #00654A);
+  border-color: var(--ss-brand, #1B6B3A);
 }
 .ss-trigger.is-open,
 .ss-trigger:focus-visible {
   outline: none;
-  border-color: var(--ss-brand, #00654A);
-  box-shadow: 0 0 0 2px var(--ss-brand-soft, #D8F3E8);
+  border-color: var(--ss-brand, #1B6B3A);
+  box-shadow: 0 0 0 3px rgba(27, 107, 58, 0.22);
 }
 .ss-trigger-text {
   flex: 1;
@@ -95,9 +95,9 @@ _CSS = """
 .ss-panel {
   margin-top: 6px;
   background: var(--ss-surface, #FFFFFF);
-  border: var(--ss-bw, 1px) solid var(--ss-brand, #00654A);
+  border: 2px solid var(--ss-brand, #1B6B3A);
   border-radius: 12px;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 4px 14px rgba(22, 32, 25, 0.10);
   overflow: hidden;
 }
 .ss-search-row {

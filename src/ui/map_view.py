@@ -15,9 +15,9 @@ from src.services.osm_network import OSM_CREDIT, OSM_LICENSE_URL, load_osm_route
 from src.ui.theme import get_theme_mode, get_tokens, transit_style
 
 MODE_STYLES: dict[str, dict[str, Any]] = {
-    "metro": {"color": "#B84200", "weight": 7, "opacity": 0.94, "dash_array": None, "label": "Metro số 1"},
-    "bus": {"color": "#1D4ED8", "weight": 5, "opacity": 0.92, "dash_array": None, "label": "Xe buýt"},
-    "walk": {"color": "#334155", "weight": 4, "opacity": 0.90, "dash_array": "3, 9", "label": "Đi bộ"},
+    "metro": {"color": "#C2410C", "weight": 7, "opacity": 0.94, "dash_array": None, "label": "Metro số 1"},
+    "bus": {"color": "#0058B3", "weight": 5, "opacity": 0.92, "dash_array": None, "label": "Xe buýt"},
+    "walk": {"color": "#435247", "weight": 4, "opacity": 0.90, "dash_array": "3, 9", "label": "Đi bộ"},
 }
 
 HCMC_CENTER = (10.7900, 106.7300)

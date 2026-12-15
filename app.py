@@ -27,74 +27,13 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-_SIDEBAR_AUTO_CLOSE_COMPONENT = (
-    st.components.v2.component(
-        "saigon_sidebar_autoclose",
-        html='<div style="display:none" aria-hidden="true"></div>',
-        css="",
-        js="""
-        export default function(component) {
-            const { data } = component;
-
-            function isSidebarOpen(sidebar) {
-                if (!sidebar) return false;
-                const toggleBtn = sidebar.querySelector(
-                    '[data-testid="stSidebarCollapseButton"] button, [aria-controls="stSidebar"]'
-                );
-                if (toggleBtn && toggleBtn.hasAttribute("aria-expanded")) {
-                    return toggleBtn.getAttribute("aria-expanded") === "true";
-                }
-                const rect = sidebar.getBoundingClientRect();
-                return rect.width > 40 && rect.right > 20;
-            }
-
-            function closeSidebar() {
-                const sidebar = document.querySelector('[data-testid="stSidebar"]');
-                if (!isSidebarOpen(sidebar)) return;
-                const btn = sidebar.querySelector(
-                    '[data-testid="stSidebarCollapseButton"] button, [data-testid="stSidebarHeader"] button'
-                );
-                if (btn) btn.click();
-            }
-
-            const pageKey = String(data?.page || "");
-            if (window.__SG_LAST_NAV_PAGE__ && window.__SG_LAST_NAV_PAGE__ !== pageKey) {
-                setTimeout(closeSidebar, 60);
-            }
-            window.__SG_LAST_NAV_PAGE__ = pageKey;
-
-            function onDocPointerDown(e) {
-                const sidebar = document.querySelector('[data-testid="stSidebar"]');
-                if (!isSidebarOpen(sidebar)) return;
-                const target = e.target;
-                if (!target) return;
-                if (sidebar.contains(target)) return;
-                if (target.closest && target.closest('[data-testid="stExpandSidebarButton"]')) return;
-                closeSidebar();
-            }
-
-            function onWindowBlur() {
-                setTimeout(() => {
-                    const active = document.activeElement;
-                    const sidebar = document.querySelector('[data-testid="stSidebar"]');
-                    if (active && active.tagName === "IFRAME" && sidebar && !sidebar.contains(active)) {
-                        closeSidebar();
-                    }
-                }, 20);
-            }
-
-            document.addEventListener("pointerdown", onDocPointerDown, true);
-            window.addEventListener("blur", onWindowBlur);
-            return () => {
-                document.removeEventListener("pointerdown", onDocPointerDown, true);
-                window.removeEventListener("blur", onWindowBlur);
-            };
-        }
-        """,
-    )
-    if (hasattr(st, "components") and hasattr(st.components, "v2"))
-    else None
-)
+NAV_OPTIONS: list[str] = ["planner", "my_trips", "dashboard", "lookup"]
+NAV_LABELS: dict[str, str] = {
+    "planner": "🧭 Tìm đường",
+    "my_trips": "🚌 Chuyến của tôi",
+    "dashboard": "📊 Thống kê",
+    "lookup": "🔎 Tra cứu tuyến",
+}
 
 
 @st.cache_resource
@@ -109,6 +48,11 @@ def _bootstrap_engine():
     return engine
 
 
+def _set_nav_page(target: str) -> None:
+    if target in NAV_OPTIONS:
+        st.session_state["nav_page"] = target
+
+
 def main() -> None:
     engine = _bootstrap_engine()
     active_mode = get_theme_mode()
@@ -116,36 +60,82 @@ def main() -> None:
 
     current_user = restore_authenticated_user(engine)
 
-    with st.container(key="sg_top_header", border=True):
-        brand_col, mode_col = st.columns([7.2, 2.8], vertical_alignment="center")
-        with brand_col:
-            st.markdown(
-                """
-                <div class="sg-brand-bar">
-                    <span class="sg-brand-mark">SG</span>
-                    <div style="flex:1;min-width:0">
-                        <div class="sg-brand-title">Sài Gòn · Di Chuyển Xanh</div>
-                        <div class="sg-brand-sub">Chỉ dẫn Xe buýt &amp; Metro TP.HCM</div>
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
+    # Đồng bộ trạng thái trang với st.sidebar (ẩn trên giao diện để chỉ hiển thị 1 thanh điều hướng phẳng)
+    if current_user is not None:
+        st.session_state.setdefault("nav_page", "planner")
+        with st.sidebar:
+            page = st.radio(
+                "Điều hướng",
+                options=NAV_OPTIONS,
+                format_func=lambda p: NAV_LABELS[p],
+                key="nav_page",
+                label_visibility="collapsed",
             )
-        with mode_col:
-            render_theme_switcher()
+    else:
+        page = "planner"
+
+    # Thanh điều hướng đỉnh trang gọn 2 dải liền khối (thay thế hoàn toàn thanh trống mặc định của Streamlit)
+    with st.container(key="sg_top_header", border=True):
+        with st.container(key="sg_nav_top"):
+            if current_user is not None:
+                brand_col, u_col, mode_col, out_col = st.columns([4.1, 2.3, 2.2, 1.4], vertical_alignment="center")
+                with brand_col:
+                    st.markdown(
+                        """
+                        <div class="sg-brand-bar">
+                            <span class="sg-brand-mark">SG</span>
+                            <div style="flex:1;min-width:0">
+                                <div class="sg-brand-title">Sài Gòn · Di Chuyển Xanh</div>
+                                <div class="sg-brand-sub">Xe buýt &amp; Metro số 1 TP.HCM</div>
+                            </div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+                with u_col:
+                    st.caption(f"👤 **{current_user['display_name']}** (@{current_user['username']})")
+                with mode_col:
+                    render_theme_switcher()
+                with out_col:
+                    if st.button("Đăng xuất", type="tertiary", width="stretch"):
+                        saved_theme = st.session_state.get("ui_theme_mode", "daylightStandard")
+                        st.session_state.clear()
+                        st.session_state["ui_theme_mode"] = saved_theme
+                        st.session_state["auth_logged_out"] = True
+                        st.rerun()
+            else:
+                brand_col, mode_col = st.columns([7.4, 2.6], vertical_alignment="center")
+                with brand_col:
+                    st.markdown(
+                        """
+                        <div class="sg-brand-bar">
+                            <span class="sg-brand-mark">SG</span>
+                            <div style="flex:1;min-width:0">
+                                <div class="sg-brand-title">Sài Gòn · Di Chuyển Xanh</div>
+                                <div class="sg-brand-sub">Chỉ dẫn Xe buýt &amp; Metro số 1 TP.HCM</div>
+                            </div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+                with mode_col:
+                    render_theme_switcher()
 
         if current_user is not None:
-            st.markdown('<div class="sg-header-divider"></div>', unsafe_allow_html=True)
-            u_col, out_col = st.columns([8.2, 1.8], vertical_alignment="center")
-            with u_col:
-                st.caption(f"👤 **{current_user['display_name']}** (@{current_user['username']})")
-            with out_col:
-                if st.button("Đăng xuất", type="tertiary", width="stretch"):
-                    saved_theme = st.session_state.get("ui_theme_mode", "daylightStandard")
-                    st.session_state.clear()
-                    st.session_state["ui_theme_mode"] = saved_theme
-                    st.session_state["auth_logged_out"] = True
-                    st.rerun()
+            with st.container(key="sg_flat_nav"):
+                nav_cols = st.columns(4)
+                for col, nav_key in zip(nav_cols, NAV_OPTIONS):
+                    is_active = page == nav_key
+                    lbl = f"✓ {NAV_LABELS[nav_key]}" if is_active else NAV_LABELS[nav_key]
+                    with col:
+                        st.button(
+                            lbl,
+                            key=f"flat_nav_{nav_key}",
+                            type="primary" if is_active else "secondary",
+                            on_click=_set_nav_page,
+                            args=(nav_key,),
+                            width="stretch",
+                        )
 
     if current_user is None:
         render_auth_forms(engine)
@@ -163,24 +153,6 @@ def main() -> None:
             ),
             unsafe_allow_html=True,
         )
-
-    # Điều hướng chính đặt trong sidebar bên trái (dạng dòng text gọn, tự đóng khi chuyển trang/chạm ngoài)
-    with st.sidebar:
-        page = st.radio(
-            "Điều hướng",
-            options=["planner", "my_trips", "dashboard", "lookup"],
-            format_func=lambda p: {
-                "planner": "🧭 Tìm đường",
-                "my_trips": "🚌 Chuyến của tôi",
-                "dashboard": "📊 Thống kê",
-                "lookup": "🔎 Tra cứu tuyến",
-            }[p],
-            key="nav_page",
-            label_visibility="collapsed",
-        )
-
-    if _SIDEBAR_AUTO_CLOSE_COMPONENT is not None:
-        _SIDEBAR_AUTO_CLOSE_COMPONENT(key="sidebar_autoclose", data={"page": page})
 
     if page == "planner":
         render_planner_page(engine, current_user)

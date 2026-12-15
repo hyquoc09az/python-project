@@ -63,13 +63,14 @@ def render_ml_coaching_card(
             f"(học từ {ml_info['sample_count']} chuyến hoàn tất)."
         )
 
-    items_html = "".join(f"<div style='font-size:14px;margin-top:4px;line-height:1.45'>• {b}</div>" for b in bullets)
+    items_html = "".join(f"<div style='font-size:14px;margin-top:5px;line-height:1.48'>• {b}</div>" for b in bullets)
+    exam_cls = " is-exam" if advice["travel_mode"] == "exam" else ""
     st.markdown(
         f"""
-        <div class="sg-coach-card">
+        <div class="sg-coach-card{exam_cls}">
             <div style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.02em">{mode_tag}</div>
-            <div style="font-size:1.2rem;font-weight:800;margin-top:4px">
-                Nên xuất phát lúc <span style="text-decoration:underline">{dep_str}</span> để kịp đến trước {arr_str}
+            <div style="font-size:1.18rem;font-weight:800;margin-top:6px;line-height:1.4">
+                Nên xuất phát lúc <span class="sg-coach-time">{dep_str}</span> để kịp đến trước {arr_str}
             </div>
             {items_html}
         </div>
@@ -202,7 +203,7 @@ def render_journey(option, stops=None, on_pick_location=None):
     if fare == 0:
         fare_html = '<span class="sg-free-pill">✓ Miễn phí (0 đ)</span>'
     elif fare is not None:
-        fare_html = f'<span><b>{fare:,} đ</b></span>'.replace(",", ".")
+        fare_html = f'<span class="sg-fare-hero">{fare:,} đ</span>'.replace(",", ".")
     else:
         fare_html = ""
 
