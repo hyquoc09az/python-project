@@ -92,7 +92,7 @@ def main() -> None:
         with st.container(key="sg_nav_top"):
             if current_user is not None:
                 brand_col, u_col, big_col, mode_col, out_col = st.columns(
-                    [3.5, 2.0, 1.5, 1.8, 1.2], vertical_alignment="center"
+                    [3.1, 2.0, 1.7, 2.2, 1.0], vertical_alignment="center"
                 )
                 with brand_col:
                     st.markdown(

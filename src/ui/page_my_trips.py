@@ -49,6 +49,51 @@ from src.services.trip_manager import (
 )
 
 
+def _short_place_part(text: str, max_len: int = 28) -> str:
+    """Rút gọn tên địa chỉ dài trên tiêu đề danh sách để đọc nhanh 1 dòng."""
+    clean = str(text or "").split(" · ")[0].split(",")[0].strip()
+    if len(clean) <= max_len:
+        return clean
+    return clean[: max_len - 1].rstrip() + "…"
+
+
+def _format_trip_summary_header(t: dict[str, Any]) -> str:
+    """Tạo tiêu đề 1 dòng gọn, giàu thông tin (tuyến, thời lượng, giá vé, thời điểm) cho mỗi chuyến."""
+    overdue_flag = bool(t.get("is_overdue"))
+    badge = "⏰" if overdue_flag else {"planned": "🕒", "in_progress": "🟢", "completed": "✅"}.get(t["status"], "•")
+    status_text = "Quá hạn" if overdue_flag else t["status_label"]
+
+    label_raw = str(t.get("route_label") or "").strip()
+    if "→" in label_raw:
+        left, right = [p.strip() for p in label_raw.split("→", 1)]
+        short_route = f"{_short_place_part(left)} → {_short_place_part(right)}"
+    else:
+        short_route = _short_place_part(label_raw, max_len=48)
+
+    chips: list[str] = []
+    if t.get("primary_route_code"):
+        chips.append(f"Tuyến {str(t['primary_route_code']).split('_')[0]}")
+    mins = t.get("actual_minutes") if t["status"] == "completed" else t.get("planned_minutes")
+    if mins is not None:
+        prefix = "" if t["status"] == "completed" else "~"
+        chips.append(f"{prefix}{round(float(mins))} phút")
+    fare = t.get("actual_fare_vnd") if t["status"] == "completed" else t.get("planned_fare_vnd")
+    if fare is not None:
+        chips.append("0 đ" if int(fare) == 0 else f"{int(fare):,} đ".replace(",", "."))
+
+    ref_dt = (
+        to_vn_tz(t.get("target_arrival_at") or t.get("recommended_departure_at"))
+        if t["status"] == "planned"
+        else to_vn_tz(t.get("started_at") or t.get("ended_at") or t.get("created_at"))
+    )
+    if ref_dt:
+        chips.append(f"{ref_dt:%d/%m %H:%M}")
+
+    src_tag = " · [Mẫu]" if t.get("data_source") == "demo_sample" else ""
+    chip_str = (" · " + " · ".join(chips)) if chips else ""
+    return f"{badge} #{t['id']} · {short_route} · {status_text}{chip_str}{src_tag}"
+
+
 def _leg_label_vi(leg: dict[str, Any]) -> str:
     mode = leg.get("mode")
     if mode == "walk":
@@ -713,45 +758,75 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
         )
         route_codes = ["all"] + merged_route_codes
 
-        # Tóm tắt nhanh 4 nhóm trạng thái: Sắp tới | Quá hạn | Đang đi | Đã hoàn thành
-        if not df_user_routes.empty:
-            c_up = len(upcoming_trips)
-            c_over = len(overdue_trips)
-            c_run = int((df_user_routes["status"] == "in_progress").sum())
-            c_done = int((df_user_routes["status"] == "completed").sum())
-            s1, s2, s3, s4 = st.columns(4)
-            s1.metric("📌 Sắp tới", c_up)
-            s2.metric("⏰ Quá hạn", c_over)
-            s3.metric("🟢 Đang đi", c_run)
-            s4.metric("✅ Đã hoàn thành", c_done)
+        has_real_trips = not df_user_routes.empty and (df_user_routes["data_source"] == "real").any()
+        has_demo_trips = not df_user_routes.empty and (df_user_routes["data_source"] == "demo_sample").any()
 
-        f1, f2 = st.columns(2)
-        with f1:
+        # Thanh lọc nhanh gọn 1 hàng: Tìm kiếm + Trạng thái + Hiện mẫu (nếu có)
+        if has_demo_trips:
+            q_col, st_col, demo_col = st.columns([2.2, 1.5, 1.3], vertical_alignment="bottom")
+        else:
+            q_col, st_col = st.columns([2.4, 1.6], vertical_alignment="bottom")
+            demo_col = None
+
+        with q_col:
+            keyword = st.text_input(
+                "Tìm chuyến đi",
+                placeholder="🔍 Nhập tên nơi đi/đến, tuyến hoặc ghi chú...",
+            )
+        with st_col:
             status_filter = st.selectbox(
                 "Trạng thái",
                 ["all", "planned", "overdue", "in_progress", "completed"],
                 format_func=lambda s: {
                     "all": "Tất cả trạng thái",
-                    "planned": "📌 Sắp tới (còn hạn · theo giờ dự kiến)",
+                    "planned": "📌 Sắp tới (còn hạn)",
                     "overdue": "⏰ Đã quá hạn",
                     "in_progress": "🟢 Đang đi",
                     "completed": "✅ Đã hoàn thành",
                 }[s],
             )
-        with f2:
-            route_filter = st.selectbox(
-                "Lọc theo tuyến",
-                route_codes,
-                format_func=lambda r: "Tất cả tuyến" if r == "all" else r,
-            )
+        if demo_col is not None:
+            with demo_col:
+                include_demo = st.checkbox(
+                    "Hiện chuyến mẫu",
+                    value=not has_real_trips,
+                    key="history_include_demo",
+                    help="Bật nếu muốn xem thêm các chuyến dữ liệu mẫu minh họa",
+                )
+        else:
+            include_demo = True
 
-        d1, d2 = st.columns(2)
-        with d1:
-            use_date_filter = st.checkbox("Lọc theo khoảng ngày", value=False)
-            date_from = st.date_input("Từ ngày", value=now_vn().date() - timedelta(days=30), disabled=not use_date_filter)
-        with d2:
-            date_to = st.date_input("Đến ngày", value=now_vn().date(), disabled=not use_date_filter)
-        keyword = st.text_input("Tìm kiếm hành trình / ghi chú", placeholder="Nhập tên trạm, tuyến hoặc ghi chú...")
+        with st.expander("🎛️ Lọc nâng cao (theo tuyến & khoảng ngày)", expanded=False):
+            adv1, adv2, adv3 = st.columns([1.4, 1.1, 1.1])
+            with adv1:
+                route_filter = st.selectbox(
+                    "Lọc theo tuyến",
+                    route_codes,
+                    format_func=lambda r: "Tất cả tuyến" if r == "all" else r,
+                )
+            with adv2:
+                use_date_filter = st.checkbox("Lọc theo khoảng ngày", value=False)
+                date_from = st.date_input("Từ ngày", value=now_vn().date() - timedelta(days=30), disabled=not use_date_filter)
+            with adv3:
+                date_to = st.date_input("Đến ngày", value=now_vn().date(), disabled=not use_date_filter)
+
+        # Tóm tắt nhanh 4 nhóm trạng thái (đồng bộ theo chế độ ẩn/hiện mẫu)
+        if not df_user_routes.empty:
+            df_summary = df_user_routes if include_demo else df_user_routes[df_user_routes["data_source"] == "real"]
+            if not df_summary.empty:
+                planned_summary = [
+                    t for t in (upcoming_trips + overdue_trips)
+                    if include_demo or t.get("data_source") != "demo_sample"
+                ]
+                c_up = sum(1 for t in planned_summary if not is_planned_trip_overdue(t))
+                c_over = sum(1 for t in planned_summary if is_planned_trip_overdue(t))
+                c_run = int((df_summary["status"] == "in_progress").sum())
+                c_done = int((df_summary["status"] == "completed").sum())
+                s1, s2, s3, s4 = st.columns(4)
+                s1.metric("📌 Sắp tới", c_up)
+                s2.metric("⏰ Quá hạn", c_over)
+                s3.metric("🟢 Đang đi", c_run)
+                s4.metric("✅ Hoàn thành", c_done)
 
         query_status = "planned" if status_filter == "overdue" else status_filter
         trip_list = list_trips(
@@ -763,46 +838,72 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
             date_to=date_to if use_date_filter else None,
             keyword=keyword or None,
         )
+        if not include_demo:
+            trip_list = [t for t in trip_list if t.get("data_source") != "demo_sample"]
         if status_filter == "planned":
             trip_list = [t for t in trip_list if not is_planned_trip_overdue(t)]
         elif status_filter == "overdue":
             trip_list = [t for t in trip_list if is_planned_trip_overdue(t)]
 
-        st.caption(f"Tìm thấy **{len(trip_list)}** chuyến đi.")
-        if not trip_list:
-            st.info("Chưa có chuyến đi nào khớp bộ lọc.")
+        # Đưa chuyến đang đi lên đầu danh sách để dễ thao tác
+        trip_list.sort(key=lambda item: (0 if item["status"] == "in_progress" else 1))
 
-        for t in trip_list:
-            overdue_flag = bool(t.get("is_overdue"))
-            badge = "⏰" if overdue_flag else {"planned": "🕒", "in_progress": "🟢", "completed": "✅"}.get(t["status"], "•")
-            status_text = "Quá hạn" if overdue_flag else t["status_label"]
-            src_tag = " · [Minh họa]" if t.get("data_source") == "demo_sample" else ""
-            time_tag = ""
-            if t["status"] == "planned":
-                sched = to_vn_tz(t.get("target_arrival_at") or t.get("recommended_departure_at"))
-                if sched:
-                    time_tag = f" · {sched:%d/%m %H:%M}"
-            header = f"{badge} #{t['id']} · {t['route_label']} ({status_text}){time_tag}{src_tag}"
+        page_size = 6
+        total_trips = len(trip_list)
+        total_pages = max(1, (total_trips + page_size - 1) // page_size)
+        if total_pages > 1:
+            cap_col, pg_col = st.columns([3.0, 1.2], vertical_alignment="center")
+            with pg_col:
+                hist_page = st.selectbox(
+                    "Trang",
+                    list(range(1, total_pages + 1)),
+                    format_func=lambda p: f"Trang {p}/{total_pages}",
+                    key="history_page_num",
+                    label_visibility="collapsed",
+                )
+            start_idx = (hist_page - 1) * page_size
+            visible_trips = trip_list[start_idx : start_idx + page_size]
+            with cap_col:
+                st.caption(
+                    f"Hiển thị **{start_idx + 1}–{min(start_idx + page_size, total_trips)}** "
+                    f"trong **{total_trips}** chuyến đi."
+                )
+        else:
+            visible_trips = trip_list
+            st.caption(f"Tìm thấy **{total_trips}** chuyến đi.")
+
+        if not visible_trips:
+            if not include_demo and has_demo_trips:
+                st.info("Chưa có chuyến đi thực tế nào khớp bộ lọc. Tick **Hiện chuyến mẫu** ở trên nếu muốn xem dữ liệu minh họa.")
+            else:
+                st.info("Chưa có chuyến đi nào khớp bộ lọc.")
+
+        for t in visible_trips:
+            header = _format_trip_summary_header(t)
             with st.expander(header, expanded=(t["status"] == "in_progress")):
                 c_info1, c_info2 = st.columns(2)
                 with c_info1:
-                    st.write(f"**Điểm đi:** {t['origin_name']}")
-                    st.write(f"**Điểm đến:** {t['dest_name']}")
-                    st.write(f"**Tuyến chính:** `{t['primary_route_code'] or '—'}`")
+                    st.markdown(f"**📍 Từ:** {escape(t['origin_name'])}  \n**🎯 Đến:** {escape(t['dest_name'])}")
                     if t["status"] == "planned":
-                        st.write(f"**Giờ dự kiến:** {_fmt_dt(t.get('target_arrival_at') or t.get('recommended_departure_at'))}")
+                        st.caption(
+                            f"Tuyến: `{t['primary_route_code'] or '—'}` · "
+                            f"Giờ dự kiến: {_fmt_dt(t.get('target_arrival_at') or t.get('recommended_departure_at'))}"
+                        )
                     else:
-                        st.write(f"**Bắt đầu:** {_fmt_dt(t['started_at'])}")
-                        st.write(f"**Kết thúc:** {_fmt_dt(t['ended_at'])}")
+                        st.caption(
+                            f"Tuyến: `{t['primary_route_code'] or '—'}` · "
+                            f"{_fmt_dt(t['started_at'])} → {_fmt_dt(t['ended_at'])}"
+                        )
                 with c_info2:
                     p_min = f"{round(t['planned_minutes'])} phút" if t["planned_minutes"] is not None else "—"
                     a_min = f"{round(t['actual_minutes'])} phút" if t["actual_minutes"] is not None else "—"
                     w_min = f"{round(t['wait_minutes'])} phút" if t["wait_minutes"] is not None else "—"
-                    st.write(f"**Thời lượng dự kiến:** {p_min}")
-                    st.write(f"**Thời lượng thực tế:** {a_min}")
-                    st.write(f"**Phút chờ xe:** {w_min}")
-                    st.write(f"**Vé dự kiến:** {format_fare_display(t['planned_fare_vnd'])}")
-                    st.write(f"**Tiền thực trả:** **{format_fare_display(t['actual_fare_vnd'])}**")
+                    st.markdown(
+                        f"**⏱️ Thời lượng:** Thực tế **{a_min}** · Dự kiến {p_min} · Chờ {w_min}  \n"
+                        f"**💵 Chi phí:** Thực trả **{format_fare_display(t['actual_fare_vnd'])}** · Dự kiến {format_fare_display(t['planned_fare_vnd'])}"
+                    )
+                    if t.get("notes") and not str(t["notes"]).startswith("ADDR:"):
+                        st.caption(f"📝 Ghi chú: {t['notes']}")
 
                 if t.get("legs"):
                     st.caption("Các chặng: " + " → ".join(_leg_label_vi(l) for l in t["legs"]))

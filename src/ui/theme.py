@@ -687,10 +687,10 @@ def render_theme_css(mode: str | None = None) -> None:
     }}
 
     /* Nút bấm chuẩn vùng chạm 48px / CTA chính 52px Cam Đất Chốt Đơn (#C2410C) */
-    div.stButton > button,
-    [data-testid="stFormSubmitButton"] > button,
+    div.stButton button,
+    [data-testid="stFormSubmitButton"] button,
     [data-testid="stLinkButton"] > a,
-    [data-testid="stPopover"] > div > button {{
+    [data-testid="stPopover"] button {{
         min-height: var(--sg-touch-min) !important;
         max-width: 100% !important;
         overflow: hidden !important;
@@ -703,10 +703,10 @@ def render_theme_css(mode: str | None = None) -> None:
         box-shadow: none !important;
         transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease !important;
     }}
-    div.stButton > button [data-testid="stMarkdownContainer"],
-    div.stButton > button [data-testid="stMarkdownContainer"] p,
-    [data-testid="stFormSubmitButton"] > button [data-testid="stMarkdownContainer"],
-    [data-testid="stFormSubmitButton"] > button [data-testid="stMarkdownContainer"] p {{
+    div.stButton button [data-testid="stMarkdownContainer"],
+    div.stButton button [data-testid="stMarkdownContainer"] p,
+    [data-testid="stFormSubmitButton"] button [data-testid="stMarkdownContainer"],
+    [data-testid="stFormSubmitButton"] button [data-testid="stMarkdownContainer"] p {{
         max-width: 100% !important;
         overflow: hidden !important;
         text-overflow: ellipsis !important;
@@ -715,85 +715,85 @@ def render_theme_css(mode: str | None = None) -> None:
     }}
 
     /* Primary CTA: Cam Đất Chốt Đơn (#C2410C) cao tối thiểu 52px */
-    div.stButton > button[kind="primary"],
-    div.stButton > button[data-testid="stBaseButton-primary"],
-    [data-testid="stFormSubmitButton"] > button[kind="primary"],
-    [data-testid="stFormSubmitButton"] > button[data-testid="stBaseButton-primaryFormSubmit"] {{
+    div.stButton button[kind="primary"],
+    div.stButton button[data-testid="stBaseButton-primary"],
+    [data-testid="stFormSubmitButton"] button[kind="primary"],
+    [data-testid="stFormSubmitButton"] button[data-testid="stBaseButton-primaryFormSubmit"] {{
         min-height: var(--sg-cta-height) !important;
         background-color: var(--sg-accent) !important;
         color: var(--sg-on-accent) !important;
         border: 2px solid var(--sg-accent) !important;
         font-weight: 700 !important;
     }}
-    div.stButton > button[kind="primary"] *,
-    div.stButton > button[data-testid="stBaseButton-primary"] *,
-    [data-testid="stFormSubmitButton"] > button[kind="primary"] *,
-    [data-testid="stFormSubmitButton"] > button[data-testid="stBaseButton-primaryFormSubmit"] * {{
+    div.stButton button[kind="primary"] *,
+    div.stButton button[data-testid="stBaseButton-primary"] *,
+    [data-testid="stFormSubmitButton"] button[kind="primary"] *,
+    [data-testid="stFormSubmitButton"] button[data-testid="stBaseButton-primaryFormSubmit"] * {{
         color: var(--sg-on-accent) !important;
         font-weight: 700 !important;
     }}
-    div.stButton > button[kind="primary"]:hover,
-    div.stButton > button[data-testid="stBaseButton-primary"]:hover,
-    [data-testid="stFormSubmitButton"] > button[kind="primary"]:hover,
-    [data-testid="stFormSubmitButton"] > button[data-testid="stBaseButton-primaryFormSubmit"]:hover {{
+    div.stButton button[kind="primary"]:hover,
+    div.stButton button[data-testid="stBaseButton-primary"]:hover,
+    [data-testid="stFormSubmitButton"] button[kind="primary"]:hover,
+    [data-testid="stFormSubmitButton"] button[data-testid="stBaseButton-primaryFormSubmit"]:hover {{
         background-color: var(--sg-accent-hover) !important;
         border-color: var(--sg-accent-hover) !important;
     }}
 
     /* Secondary button: Trắng tinh + viền 1.5px #70826E sắc nét */
-    div.stButton > button[kind="secondary"],
-    div.stButton > button[data-testid="stBaseButton-secondary"],
-    [data-testid="stFormSubmitButton"] > button[kind="secondary"],
-    [data-testid="stFormSubmitButton"] > button[data-testid="stBaseButton-secondaryFormSubmit"],
+    div.stButton button[kind="secondary"],
+    div.stButton button[data-testid="stBaseButton-secondary"],
+    [data-testid="stFormSubmitButton"] button[kind="secondary"],
+    [data-testid="stFormSubmitButton"] button[data-testid="stBaseButton-secondaryFormSubmit"],
     [data-testid="stLinkButton"] > a,
-    [data-testid="stPopover"] > div > button {{
+    [data-testid="stPopover"] button {{
         background-color: var(--sg-bg-surface) !important;
         color: var(--sg-text-primary) !important;
         border: var(--sg-bw) solid var(--sg-border-default) !important;
     }}
-    div.stButton > button[kind="secondary"] *,
-    div.stButton > button[data-testid="stBaseButton-secondary"] *,
-    [data-testid="stFormSubmitButton"] > button[kind="secondary"] *,
-    [data-testid="stFormSubmitButton"] > button[data-testid="stBaseButton-secondaryFormSubmit"] *,
+    div.stButton button[kind="secondary"] *,
+    div.stButton button[data-testid="stBaseButton-secondary"] *,
+    [data-testid="stFormSubmitButton"] button[kind="secondary"] *,
+    [data-testid="stFormSubmitButton"] button[data-testid="stBaseButton-secondaryFormSubmit"] *,
     [data-testid="stLinkButton"] > a *,
-    [data-testid="stPopover"] > div > button * {{
+    [data-testid="stPopover"] button * {{
         color: var(--sg-text-primary) !important;
         font-weight: 600 !important;
     }}
-    div.stButton > button[kind="secondary"]:hover,
-    div.stButton > button[data-testid="stBaseButton-secondary"]:hover,
+    div.stButton button[kind="secondary"]:hover,
+    div.stButton button[data-testid="stBaseButton-secondary"]:hover,
     [data-testid="stLinkButton"] > a:hover,
-    [data-testid="stPopover"] > div > button:hover {{
+    [data-testid="stPopover"] button:hover {{
         background-color: var(--sg-brand-soft) !important;
         border-color: var(--sg-brand) !important;
     }}
-    div.stButton > button[kind="secondary"]:hover *,
-    div.stButton > button[data-testid="stBaseButton-secondary"]:hover *,
+    div.stButton button[kind="secondary"]:hover *,
+    div.stButton button[data-testid="stBaseButton-secondary"]:hover *,
     [data-testid="stLinkButton"] > a:hover *,
-    [data-testid="stPopover"] > div > button:hover * {{
+    [data-testid="stPopover"] button:hover * {{
         color: var(--sg-on-brand-soft) !important;
     }}
 
-    div.stButton > button[kind="tertiary"],
-    div.stButton > button[data-testid="stBaseButton-tertiary"] {{
+    div.stButton button[kind="tertiary"],
+    div.stButton button[data-testid="stBaseButton-tertiary"] {{
         min-height: 44px !important;
         color: var(--sg-text-primary) !important;
         border: var(--sg-bw) solid var(--sg-border-default) !important;
         background: var(--sg-bg-surface) !important;
         padding: 0 14px !important;
     }}
-    div.stButton > button[kind="tertiary"] *,
-    div.stButton > button[data-testid="stBaseButton-tertiary"] * {{
+    div.stButton button[kind="tertiary"] *,
+    div.stButton button[data-testid="stBaseButton-tertiary"] * {{
         color: var(--sg-text-primary) !important;
         font-weight: 600 !important;
     }}
-    div.stButton > button[kind="tertiary"]:hover,
-    div.stButton > button[data-testid="stBaseButton-tertiary"]:hover {{
+    div.stButton button[kind="tertiary"]:hover,
+    div.stButton button[data-testid="stBaseButton-tertiary"]:hover {{
         background: var(--sg-error-bg) !important;
         border-color: var(--sg-error-text) !important;
     }}
-    div.stButton > button[kind="tertiary"]:hover *,
-    div.stButton > button[data-testid="stBaseButton-tertiary"]:hover * {{
+    div.stButton button[kind="tertiary"]:hover *,
+    div.stButton button[data-testid="stBaseButton-tertiary"]:hover * {{
         color: var(--sg-error-text) !important;
     }}
 
@@ -897,7 +897,17 @@ def render_theme_css(mode: str | None = None) -> None:
         font-weight: 700 !important;
     }}
 
-    /* Segmented Control (khớp cả stSegmentedControl và stButtonGroup của Streamlit 1.68+) */
+    /* Segmented Control (khớp cả stSegmentedControl và React Aria ToggleButtonGroup của Streamlit 1.68+) */
+    [data-testid="stSegmentedControl"] > div,
+    [data-testid="stButtonGroup"] .react-aria-ToggleButtonGroup,
+    [data-testid="stButtonGroup"] [role="radiogroup"],
+    [data-testid="stButtonGroup"] > div:last-child {{
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 10px !important;
+        border: none !important;
+        background: transparent !important;
+    }}
     [data-testid="stSegmentedControl"] button,
     [data-testid="stButtonGroup"] button {{
         min-height: var(--sg-touch-min) !important;
@@ -908,28 +918,47 @@ def render_theme_css(mode: str | None = None) -> None:
         color: var(--sg-text-primary) !important;
         border: var(--sg-bw) solid var(--sg-border-default) !important;
         border-radius: var(--sg-radius-ctrl) !important;
+        padding: 8px 16px !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+    }}
+    [data-testid="stSegmentedControl"] button:hover,
+    [data-testid="stButtonGroup"] button:hover {{
+        background-color: var(--sg-brand-soft) !important;
+        border-color: var(--sg-brand) !important;
+        color: var(--sg-on-brand-soft) !important;
     }}
     [data-testid="stSegmentedControl"] button[kind="segmented_controlActive"],
     [data-testid="stSegmentedControl"] button[data-testid="stBaseButton-segmented_controlActive"],
     [data-testid="stSegmentedControl"] button[aria-pressed="true"],
     [data-testid="stSegmentedControl"] button[aria-selected="true"],
+    [data-testid="stSegmentedControl"] button[data-selected="true"],
+    [data-testid="stSegmentedControl"] button[data-selected],
     [data-testid="stButtonGroup"] button[kind="segmented_controlActive"],
     [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"],
     [data-testid="stButtonGroup"] button[aria-pressed="true"],
-    [data-testid="stButtonGroup"] button[aria-selected="true"] {{
+    [data-testid="stButtonGroup"] button[aria-checked="true"],
+    [data-testid="stButtonGroup"] button[aria-selected="true"],
+    [data-testid="stButtonGroup"] button[data-selected="true"],
+    [data-testid="stButtonGroup"] button[data-selected] {{
         background-color: var(--sg-brand) !important;
         color: var(--sg-on-brand) !important;
-        border-color: var(--sg-brand) !important;
+        border: 2px solid var(--sg-brand) !important;
         font-weight: 700 !important;
     }}
     [data-testid="stSegmentedControl"] button[kind="segmented_controlActive"] *,
     [data-testid="stSegmentedControl"] button[data-testid="stBaseButton-segmented_controlActive"] *,
     [data-testid="stSegmentedControl"] button[aria-pressed="true"] *,
     [data-testid="stSegmentedControl"] button[aria-selected="true"] *,
+    [data-testid="stSegmentedControl"] button[data-selected="true"] *,
+    [data-testid="stSegmentedControl"] button[data-selected] *,
     [data-testid="stButtonGroup"] button[kind="segmented_controlActive"] *,
     [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"] *,
     [data-testid="stButtonGroup"] button[aria-pressed="true"] *,
-    [data-testid="stButtonGroup"] button[aria-selected="true"] * {{
+    [data-testid="stButtonGroup"] button[aria-checked="true"] *,
+    [data-testid="stButtonGroup"] button[aria-selected="true"] *,
+    [data-testid="stButtonGroup"] button[data-selected="true"] *,
+    [data-testid="stButtonGroup"] button[data-selected] * {{
         color: var(--sg-on-brand) !important;
         font-weight: 700 !important;
     }}
@@ -985,58 +1014,63 @@ def render_theme_css(mode: str | None = None) -> None:
         border-radius: 8px !important;
         font-size: 13.5px !important;
     }}
-    .st-key-sg_nav_top div.stButton > button[kind="tertiary"],
-    .st-key-sg_nav_top div.stButton > button[data-testid="stBaseButton-tertiary"] {{
+    .st-key-sg_nav_top div.stButton button[kind="tertiary"],
+    .st-key-sg_nav_top div.stButton button[data-testid="stBaseButton-tertiary"] {{
         min-height: 38px !important;
         background: {header_pill_bg} !important;
         border: 1.5px solid {header_pill_border} !important;
         border-radius: 8px !important;
         color: var(--sg-header-fg) !important;
         font-size: 13.5px !important;
-        padding: 0 12px !important;
+        padding: 0 10px !important;
     }}
-    .st-key-sg_nav_top div.stButton > button[kind="tertiary"] *,
-    .st-key-sg_nav_top div.stButton > button[data-testid="stBaseButton-tertiary"] * {{
+    .st-key-sg_nav_top div.stButton button[kind="tertiary"] *,
+    .st-key-sg_nav_top div.stButton button[data-testid="stBaseButton-tertiary"] * {{
         color: var(--sg-header-fg) !important;
         font-weight: 700 !important;
     }}
-    .st-key-sg_nav_top div.stButton > button[kind="tertiary"]:hover,
-    .st-key-sg_nav_top div.stButton > button[data-testid="stBaseButton-tertiary"]:hover {{
+    .st-key-sg_nav_top div.stButton button[kind="tertiary"]:hover,
+    .st-key-sg_nav_top div.stButton button[data-testid="stBaseButton-tertiary"]:hover {{
         background: rgba(255, 255, 255, 0.28) !important;
         border-color: #FFFFFF !important;
     }}
-    .st-key-sg_nav_top div.stButton > button[kind="secondary"],
-    .st-key-sg_nav_top div.stButton > button[data-testid="stBaseButton-secondary"] {{
+    .st-key-sg_nav_top div.stButton button[kind="secondary"],
+    .st-key-sg_nav_top div.stButton button[data-testid="stBaseButton-secondary"],
+    .st-key-sg_nav_top .st-key-btn_quick_easy_view button[kind="secondary"] {{
         min-height: 38px !important;
         background: {header_pill_bg} !important;
         border: 1.5px solid {header_pill_border} !important;
         border-radius: 8px !important;
         color: var(--sg-header-fg) !important;
         font-size: 13.5px !important;
-        padding: 0 12px !important;
+        padding: 0 10px !important;
     }}
-    .st-key-sg_nav_top div.stButton > button[kind="secondary"] *,
-    .st-key-sg_nav_top div.stButton > button[data-testid="stBaseButton-secondary"] * {{
+    .st-key-sg_nav_top div.stButton button[kind="secondary"] *,
+    .st-key-sg_nav_top div.stButton button[data-testid="stBaseButton-secondary"] *,
+    .st-key-sg_nav_top .st-key-btn_quick_easy_view button[kind="secondary"] * {{
         color: var(--sg-header-fg) !important;
         font-weight: 700 !important;
     }}
-    .st-key-sg_nav_top div.stButton > button[kind="secondary"]:hover,
-    .st-key-sg_nav_top div.stButton > button[data-testid="stBaseButton-secondary"]:hover {{
+    .st-key-sg_nav_top div.stButton button[kind="secondary"]:hover,
+    .st-key-sg_nav_top div.stButton button[data-testid="stBaseButton-secondary"]:hover,
+    .st-key-sg_nav_top .st-key-btn_quick_easy_view button[kind="secondary"]:hover {{
         background: rgba(255, 255, 255, 0.28) !important;
         border-color: #FFFFFF !important;
     }}
-    .st-key-sg_nav_top div.stButton > button[kind="primary"],
-    .st-key-sg_nav_top div.stButton > button[data-testid="stBaseButton-primary"] {{
+    .st-key-sg_nav_top div.stButton button[kind="primary"],
+    .st-key-sg_nav_top div.stButton button[data-testid="stBaseButton-primary"],
+    .st-key-sg_nav_top .st-key-btn_quick_easy_view button[kind="primary"] {{
         min-height: 38px !important;
         background: var(--sg-harvest-bg) !important;
         border: 2px solid var(--sg-harvest) !important;
         border-radius: 8px !important;
         color: var(--sg-harvest-text) !important;
         font-size: 13.5px !important;
-        padding: 0 12px !important;
+        padding: 0 10px !important;
     }}
-    .st-key-sg_nav_top div.stButton > button[kind="primary"] *,
-    .st-key-sg_nav_top div.stButton > button[data-testid="stBaseButton-primary"] * {{
+    .st-key-sg_nav_top div.stButton button[kind="primary"] *,
+    .st-key-sg_nav_top div.stButton button[data-testid="stBaseButton-primary"] *,
+    .st-key-sg_nav_top .st-key-btn_quick_easy_view button[kind="primary"] * {{
         color: var(--sg-harvest-text) !important;
         font-weight: 700 !important;
     }}
@@ -1081,37 +1115,37 @@ def render_theme_css(mode: str | None = None) -> None:
         padding: 7px 12px !important;
         margin-bottom: 0 !important;
     }}
-    .st-key-sg_flat_nav div.stButton > button {{
+    .st-key-sg_flat_nav div.stButton button {{
         min-height: 40px !important;
         border-radius: 8px !important;
         font-size: 0.9rem !important;
         padding: 4px 10px !important;
     }}
-    .st-key-sg_flat_nav div.stButton > button[kind="primary"],
-    .st-key-sg_flat_nav div.stButton > button[data-testid="stBaseButton-primary"] {{
+    .st-key-sg_flat_nav div.stButton button[kind="primary"],
+    .st-key-sg_flat_nav div.stButton button[data-testid="stBaseButton-primary"] {{
         min-height: 40px !important;
         background-color: var(--sg-brand-soft) !important;
         border: 2px solid var(--sg-brand) !important;
         color: var(--sg-on-brand-soft) !important;
     }}
-    .st-key-sg_flat_nav div.stButton > button[kind="primary"] *,
-    .st-key-sg_flat_nav div.stButton > button[data-testid="stBaseButton-primary"] * {{
+    .st-key-sg_flat_nav div.stButton button[kind="primary"] *,
+    .st-key-sg_flat_nav div.stButton button[data-testid="stBaseButton-primary"] * {{
         color: var(--sg-on-brand-soft) !important;
         font-weight: 700 !important;
     }}
-    .st-key-sg_flat_nav div.stButton > button[kind="secondary"],
-    .st-key-sg_flat_nav div.stButton > button[data-testid="stBaseButton-secondary"] {{
+    .st-key-sg_flat_nav div.stButton button[kind="secondary"],
+    .st-key-sg_flat_nav div.stButton button[data-testid="stBaseButton-secondary"] {{
         background-color: var(--sg-bg-canvas) !important;
         border: 1.5px solid var(--sg-border-subtle) !important;
         color: var(--sg-text-secondary) !important;
     }}
-    .st-key-sg_flat_nav div.stButton > button[kind="secondary"] *,
-    .st-key-sg_flat_nav div.stButton > button[data-testid="stBaseButton-secondary"] * {{
+    .st-key-sg_flat_nav div.stButton button[kind="secondary"] *,
+    .st-key-sg_flat_nav div.stButton button[data-testid="stBaseButton-secondary"] * {{
         color: var(--sg-text-secondary) !important;
         font-weight: 600 !important;
     }}
-    .st-key-sg_flat_nav div.stButton > button[kind="secondary"]:hover,
-    .st-key-sg_flat_nav div.stButton > button[data-testid="stBaseButton-secondary"]:hover {{
+    .st-key-sg_flat_nav div.stButton button[kind="secondary"]:hover,
+    .st-key-sg_flat_nav div.stButton button[data-testid="stBaseButton-secondary"]:hover {{
         background-color: var(--sg-brand-soft) !important;
         border-color: var(--sg-brand) !important;
     }}
@@ -1210,7 +1244,7 @@ def render_theme_css(mode: str | None = None) -> None:
     }}
 
     /* Thẻ chọn phương án ngang kiểu bảng 3 bậc (Xanh Mạ Non + viền 2px #1B6B3A khi đang chọn) */
-    .st-key-sg_opt_cards div.stButton > button {{
+    .st-key-sg_opt_cards div.stButton button {{
         white-space: normal !important;
         text-align: left !important;
         justify-content: flex-start !important;
@@ -1222,8 +1256,8 @@ def render_theme_css(mode: str | None = None) -> None:
         line-height: 1.42 !important;
         font-variant-numeric: tabular-nums !important;
     }}
-    .st-key-sg_opt_cards div.stButton > button [data-testid="stMarkdownContainer"],
-    .st-key-sg_opt_cards div.stButton > button [data-testid="stMarkdownContainer"] p {{
+    .st-key-sg_opt_cards div.stButton button [data-testid="stMarkdownContainer"],
+    .st-key-sg_opt_cards div.stButton button [data-testid="stMarkdownContainer"] p {{
         white-space: normal !important;
         overflow: visible !important;
         text-overflow: clip !important;
@@ -1231,24 +1265,24 @@ def render_theme_css(mode: str | None = None) -> None:
         font-weight: 500 !important;
         font-variant-numeric: tabular-nums !important;
     }}
-    .st-key-sg_opt_cards div.stButton > button[kind="primary"],
-    .st-key-sg_opt_cards div.stButton > button[data-testid="stBaseButton-primary"] {{
+    .st-key-sg_opt_cards div.stButton button[kind="primary"],
+    .st-key-sg_opt_cards div.stButton button[data-testid="stBaseButton-primary"] {{
         background-color: var(--sg-brand-soft) !important;
         border: 2px solid var(--sg-brand) !important;
         color: var(--sg-on-brand-soft) !important;
     }}
-    .st-key-sg_opt_cards div.stButton > button[kind="primary"] *,
-    .st-key-sg_opt_cards div.stButton > button[data-testid="stBaseButton-primary"] * {{
+    .st-key-sg_opt_cards div.stButton button[kind="primary"] *,
+    .st-key-sg_opt_cards div.stButton button[data-testid="stBaseButton-primary"] * {{
         color: var(--sg-on-brand-soft) !important;
     }}
-    .st-key-sg_opt_cards div.stButton > button[kind="secondary"],
-    .st-key-sg_opt_cards div.stButton > button[data-testid="stBaseButton-secondary"] {{
+    .st-key-sg_opt_cards div.stButton button[kind="secondary"],
+    .st-key-sg_opt_cards div.stButton button[data-testid="stBaseButton-secondary"] {{
         background-color: var(--sg-bg-surface) !important;
         border: var(--sg-bw) solid var(--sg-border-subtle) !important;
         color: var(--sg-text-primary) !important;
     }}
-    .st-key-sg_opt_cards div.stButton > button[kind="secondary"]:hover,
-    .st-key-sg_opt_cards div.stButton > button[data-testid="stBaseButton-secondary"]:hover {{
+    .st-key-sg_opt_cards div.stButton button[kind="secondary"]:hover,
+    .st-key-sg_opt_cards div.stButton button[data-testid="stBaseButton-secondary"]:hover {{
         border-color: var(--sg-brand) !important;
         background-color: var(--sg-brand-soft) !important;
     }}
