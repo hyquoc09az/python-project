@@ -66,8 +66,8 @@ class LiveGPSControl(MacroElement):
                         box-sizing: border-box;
                     }
                     .sg-gps-btn {
-                        width: 38px;
-                        height: 38px;
+                        width: 44px;
+                        height: 44px;
                         border-radius: 50%;
                         background: #ffffff;
                         color: #3c4043;

@@ -87,7 +87,7 @@ def build_departure_explanation_figure(
                 line_width=3 if is_active else 2.0,
                 line_color=c["brandPrimary"],
                 annotation_text=(
-                    f"Trung vị (Ngày thường): {median_min:.1f} phút"
+                    f"Ngày thường (Trung vị): {median_min:.0f} phút"
                     + (" ★ Đang dùng" if is_active else "")
                 ),
                 annotation_position="bottom left",
@@ -102,7 +102,7 @@ def build_departure_explanation_figure(
                 line_width=3 if is_active else 2.0,
                 line_color=c["accentActionOrange"],
                 annotation_text=(
-                    f"P90 (Hôm nay đi thi): {p90_min:.1f} phút"
+                    f"Đi sớm cho chắc (P90): {p90_min:.0f} phút"
                     + (" ★ Đang dùng" if is_active else "")
                 ),
                 annotation_position="top left",

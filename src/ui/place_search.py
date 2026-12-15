@@ -89,10 +89,45 @@ _CSS = """
 }
 .ps-label-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 4px;
+}
+.ps-label-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.ps-gps-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  min-height: 30px;
+  border-radius: 999px;
+  border: var(--ps-bw, 1px) solid var(--ps-brand, #00654A);
+  background: var(--ps-brand-soft, #D8F3E8);
+  color: var(--ps-on-brand-soft, #004734);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ps-gps-btn:hover {
+  background: var(--ps-brand, #00654A);
+  color: var(--ps-on-brand, #FFFFFF);
+}
+.ps-gps-status {
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ps-muted, #475569);
+}
+.ps-gps-status[hidden] {
+  display: none !important;
 }
 .ps-label {
   font-size: 13px;
@@ -357,9 +392,10 @@ export default function(component) {
   if (Array.isArray(data?.local_places) && data.local_places.length > 0) {
     window.__SG_LOCAL_PLACES__ = data.local_places.map((row) => ({
       label: String(row[0] || ""),
-      norm: stripAccents(String(row[0] || "")),
+      norm: normalizeWords(String(row[0] || "")),
       lat: Number(row[1]),
       lon: Number(row[2]),
+      priority: Number(row[3] ?? 2),
     }));
   }
 
@@ -432,25 +468,32 @@ export default function(component) {
       }
     });
 
-    if (q.length >= 3 && Array.isArray(window.__SG_LOCAL_PLACES__)) {
-      const localMatches = [];
+    if (q.length >= 2 && Array.isArray(window.__SG_LOCAL_PLACES__)) {
+      const boundaryMatches = [];
+      const substrMatches = [];
+      const paddedQ = " " + q + " ";
       for (let i = 0; i < window.__SG_LOCAL_PLACES__.length; i++) {
         const item = window.__SG_LOCAL_PLACES__[i];
-        if (item.norm.includes(q)) {
-          localMatches.push(item);
+        const paddedNorm = " " + item.norm + " ";
+        if (paddedNorm.includes(paddedQ)) {
+          boundaryMatches.push(item);
+        } else if (q.length >= 3 && item.norm.includes(q)) {
+          substrMatches.push(item);
         }
       }
-      localMatches.sort((a, b) => a.label.length - b.label.length);
-      for (let i = 0; i < Math.min(localMatches.length, 6); i++) {
-        const m = localMatches[i];
+      const pool = boundaryMatches.length > 0 ? boundaryMatches : substrMatches;
+      pool.sort((a, b) => (a.priority - b.priority) || (a.label.length - b.label.length));
+      for (let i = 0; i < Math.min(pool.length, 6); i++) {
+        const m = pool[i];
         if (!seen.has(m.label)) {
           seen.add(m.label);
           const cleanName = m.label.replace(/^Trạm\\s+/, "");
           const parts = cleanName.split(" · ");
+          const icon = m.priority === 0 ? "🚇" : (m.priority === 1 ? "🏛️" : "🚌");
           results.push({
-            icon: m.label.includes("Metro") ? "🚇" : "🚌",
+            icon,
             title: parts[0] || cleanName,
-            subtitle: parts.slice(1).join(" · ") || "Trạm xe buýt TP.HCM",
+            subtitle: parts.slice(1).join(" · ") || "Địa điểm TP.HCM",
             label: m.label,
             place: { label: m.label, lat: m.lat, lon: m.lon },
           });
@@ -541,9 +584,21 @@ export default function(component) {
     const labelEl = document.createElement("label");
     labelEl.className = "ps-label";
     labelEl.textContent = spec.label || "";
+    const actionsEl = document.createElement("div");
+    actionsEl.className = "ps-label-actions";
     const counterEl = document.createElement("span");
     counterEl.className = "ps-counter";
-    labelRow.append(labelEl, counterEl);
+    if (spec.has_gps) {
+      const gpsBtn = document.createElement("button");
+      gpsBtn.type = "button";
+      gpsBtn.className = "ps-gps-btn";
+      gpsBtn.textContent = "📍 Vị trí hiện tại";
+      gpsBtn.title = "Lấy vị trí GPS hiện tại của bạn điền vào ô này";
+      actionsEl.appendChild(gpsBtn);
+      spec._gpsBtn = gpsBtn;
+    }
+    actionsEl.appendChild(counterEl);
+    labelRow.append(labelEl, actionsEl);
 
     const fieldMax = Number(spec.max_chars || maxChars);
     const noSuggest = Boolean(spec.no_suggest);
@@ -576,7 +631,11 @@ export default function(component) {
     listEl.setAttribute("role", "listbox");
     dropdown.appendChild(listEl);
 
-    wrap.append(labelRow, inputBox, dropdown);
+    const gpsStatusEl = document.createElement("div");
+    gpsStatusEl.className = "ps-gps-status";
+    gpsStatusEl.hidden = true;
+
+    wrap.append(labelRow, inputBox, gpsStatusEl, dropdown);
     fieldsContainer.appendChild(wrap);
 
     let items = [];
@@ -803,6 +862,77 @@ export default function(component) {
     fieldControllers.push(controller);
     syncCounter();
 
+    if (spec._gpsBtn) {
+      spec._gpsBtn.onclick = () => {
+        if (!navigator.geolocation) {
+          gpsStatusEl.textContent = "⚠️ Trình duyệt này không hỗ trợ định vị GPS.";
+          gpsStatusEl.hidden = false;
+          return;
+        }
+        gpsStatusEl.textContent = "⏳ Đang lấy vị trí hiện tại của bạn...";
+        gpsStatusEl.hidden = false;
+        navigator.geolocation.getCurrentPosition(
+          async (pos) => {
+            const lat = Number(pos.coords.latitude);
+            const lon = Number(pos.coords.longitude);
+            if (!(lat >= 10.0 && lat <= 11.6 && lon >= 106.0 && lon <= 107.7)) {
+              gpsStatusEl.textContent = "⚠️ Vị trí GPS hiện tại nằm ngoài khu vực TP.HCM.";
+              gpsStatusEl.hidden = false;
+              return;
+            }
+            let friendly = `Vị trí hiện tại (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+            if (Array.isArray(window.__SG_LOCAL_PLACES__) && window.__SG_LOCAL_PLACES__.length > 0) {
+              let best = null;
+              let bestDist = Infinity;
+              for (const p of window.__SG_LOCAL_PLACES__) {
+                const d = Math.hypot((lat - p.lat) * 111200, (lon - p.lon) * 109300) + (p.priority || 0) * 25;
+                if (d < bestDist) {
+                  bestDist = d;
+                  best = p;
+                }
+              }
+              if (best && bestDist <= 1500) {
+                const shortName = best.label.split(" · ")[0].trim();
+                friendly = `Vị trí hiện tại (gần ${shortName})`;
+              }
+            }
+            if (state.online) {
+              try {
+                const revUrl = geocoderUrl.replace(/\/api\/?$/, "/reverse");
+                const r = await fetch(`${revUrl}?lat=${lat}&lon=${lon}&lang=default`);
+                if (r.ok) {
+                  const rj = await r.json();
+                  const feat = (rj?.features || [])[0];
+                  const item = feat ? formatPhotonFeature(feat) : null;
+                  if (item && item.label) {
+                    friendly = `Vị trí hiện tại · ${item.title}`;
+                  }
+                }
+              } catch (e) {}
+            }
+            setFieldValue(friendly, { label: friendly, lat, lon });
+            closeDropdown();
+            gpsStatusEl.textContent = "✅ Đã điền vị trí hiện tại của bạn.";
+            gpsStatusEl.hidden = false;
+            emitDraft();
+          },
+          (err) => {
+            let msg = "⚠️ Không lấy được vị trí GPS.";
+            if (!window.isSecureContext) {
+              msg = "⚠️ Cần mở qua localhost hoặc HTTPS để dùng GPS.";
+            } else if (err && err.code === 1) {
+              msg = "⚠️ Bạn chưa cho phép trình duyệt truy cập vị trí.";
+            } else if (err && err.code === 3) {
+              msg = "⚠️ Hết thời gian chờ tín hiệu GPS.";
+            }
+            gpsStatusEl.textContent = msg;
+            gpsStatusEl.hidden = false;
+          },
+          { enableHighAccuracy: true, maximumAge: 30000, timeout: 10000 }
+        );
+      };
+    }
+
     cleanups.push(() => {
       if (debounceTimer) clearTimeout(debounceTimer);
       if (abortCtrl) abortCtrl.abort();
@@ -937,7 +1067,7 @@ def _session_local_places_once() -> list[list[Any]] | None:
     if st.session_state.get("_sg_local_places_sent"):
         return None
     st.session_state["_sg_local_places_sent"] = True
-    return [[label, round(float(pt[0]), 5), round(float(pt[1]), 5)] for _, label, pt in _places()]
+    return [[label, round(float(pt[0]), 5), round(float(pt[1]), 5), priority] for _, label, pt, priority in _places()]
 
 
 def _format_favorites_for_js(fav_places: list[dict[str, Any]], icons: dict[str, str]) -> list[dict[str, Any]]:
@@ -999,6 +1129,7 @@ def address_search_box(
                 "placeholder": "Nhập địa điểm hoặc địa chỉ",
                 "value": start_value,
                 "place": start_place,
+                "has_gps": True,
             },
             {
                 "name": "end",
@@ -1081,6 +1212,7 @@ def place_picker_box(
                 "value": value,
                 "max_chars": 180,
                 "place": None,
+                "has_gps": True,
             },
         ],
     }

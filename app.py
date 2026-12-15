@@ -15,6 +15,8 @@ from src.ui.page_my_trips import render_my_trips_page
 from src.ui.page_planner import render_planner_page
 from src.ui.theme import (
     get_theme_mode,
+    push_action_popup,
+    render_action_popup_if_needed,
     render_theme_css,
     render_theme_switcher,
     wayfinding_strip_html,
@@ -109,6 +111,27 @@ def _bootstrap_engine():
     return engine
 
 
+_NAV_PAGES: list[tuple[str, str]] = [
+    ("planner", "🧭 Tìm đường"),
+    ("my_trips", "🚌 Chuyến của tôi"),
+    ("dashboard", "📊 Thống kê"),
+    ("lookup", "🔎 Tra cứu tuyến"),
+]
+
+
+def _go_to_page(page_key: str) -> None:
+    st.session_state["nav_page"] = page_key
+
+
+def _toggle_easy_view() -> None:
+    current = get_theme_mode()
+    if current == "easyViewHighContrast":
+        st.session_state["ui_theme_mode"] = st.session_state.get("_prev_theme_mode", "daylightStandard")
+    else:
+        st.session_state["_prev_theme_mode"] = current
+        st.session_state["ui_theme_mode"] = "easyViewHighContrast"
+
+
 def main() -> None:
     engine = _bootstrap_engine()
     active_mode = get_theme_mode()
@@ -117,7 +140,7 @@ def main() -> None:
     current_user = restore_authenticated_user(engine)
 
     with st.container(key="sg_top_header", border=True):
-        brand_col, mode_col = st.columns([7.2, 2.8], vertical_alignment="center")
+        brand_col, big_col, mode_col = st.columns([5.3, 2.1, 2.6], vertical_alignment="center")
         with brand_col:
             st.markdown(
                 """
@@ -130,6 +153,16 @@ def main() -> None:
                 </div>
                 """,
                 unsafe_allow_html=True,
+            )
+        with big_col:
+            is_easy = active_mode == "easyViewHighContrast"
+            st.button(
+                "✓ Đang bật Chữ to" if is_easy else "Aa Chữ to & Rõ",
+                key="btn_quick_easy_view",
+                type="primary" if is_easy else "secondary",
+                on_click=_toggle_easy_view,
+                help="Bật hoặc tắt nhanh chế độ chữ to, tương phản cao dễ đọc",
+                width="stretch",
             )
         with mode_col:
             render_theme_switcher()
@@ -145,11 +178,25 @@ def main() -> None:
                     st.session_state.clear()
                     st.session_state["ui_theme_mode"] = saved_theme
                     st.session_state["auth_logged_out"] = True
+                    push_action_popup("info", "Bạn đã đăng xuất khỏi tài khoản.", title="👋 Đã đăng xuất")
                     st.rerun()
+
+    render_action_popup_if_needed()
 
     if current_user is None:
         render_auth_forms(engine)
         return
+
+    # Điều hướng chính đặt trong sidebar bên trái (gọn cho cả desktop và mobile)
+    nav_labels = dict(_NAV_PAGES)
+    with st.sidebar:
+        page = st.radio(
+            "Điều hướng",
+            options=[k for k, _ in _NAV_PAGES],
+            format_func=lambda p: nav_labels[p],
+            key="nav_page",
+            label_visibility="collapsed",
+        )
 
     active_trip = get_active_trip(engine, int(current_user["id"]))
 
@@ -158,26 +205,20 @@ def main() -> None:
             wayfinding_strip_html(
                 "🚌",
                 f"Đang di chuyển · Chuyến #{active_trip['id']}: {active_trip['route_label']}",
-                "Mở mục 'Chuyến của tôi' để xem tiến trình chặng và bấm 'Đã đến nơi' khi tới trạm xuống.",
+                "Bấm 'Mở Chuyến của tôi' để xem tiến trình chặng hoặc bấm 'Đã đến nơi' khi tới trạm xuống.",
                 active_mode,
             ),
             unsafe_allow_html=True,
         )
-
-    # Điều hướng chính đặt trong sidebar bên trái (dạng dòng text gọn, tự đóng khi chuyển trang/chạm ngoài)
-    with st.sidebar:
-        page = st.radio(
-            "Điều hướng",
-            options=["planner", "my_trips", "dashboard", "lookup"],
-            format_func=lambda p: {
-                "planner": "🧭 Tìm đường",
-                "my_trips": "🚌 Chuyến của tôi",
-                "dashboard": "📊 Thống kê",
-                "lookup": "🔎 Tra cứu tuyến",
-            }[p],
-            key="nav_page",
-            label_visibility="collapsed",
-        )
+        if page != "my_trips":
+            st.button(
+                "🚌 Mở Chuyến của tôi ngay",
+                key="banner_open_my_trips",
+                type="primary",
+                on_click=_go_to_page,
+                args=("my_trips",),
+                width="stretch",
+            )
 
     if _SIDEBAR_AUTO_CLOSE_COMPONENT is not None:
         _SIDEBAR_AUTO_CLOSE_COMPONENT(key="sidebar_autoclose", data={"page": page})

@@ -22,6 +22,10 @@ from src.ui.explain_chart import build_departure_explanation_figure
 from src.ui.theme import get_theme_mode, get_tokens, plotly_theme_layout
 
 
+def _enable_demo_stats_view() -> None:
+    st.session_state["dash_source_filter"] = "all"
+
+
 def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
     """Trang Thống kê: KPI, chi phí theo tuần, số chuyến theo tuyến, dự kiến vs thực tế & ML."""
     user_id = int(current_user["id"])
@@ -36,7 +40,7 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
     route_options = ["all"] + list_user_route_codes(df_all)
     label_options = ["all"] + sorted(df_all["route_label"].dropna().unique().tolist())
 
-    # Bộ lọc ngày, tuyến, hành trình và nguồn dữ liệu
+    # Bộ lọc ngày, tuyến, hành trình và nguồn dữ liệu (mặc định chỉ tính nhật ký thực tế)
     with st.expander("🔍 Bộ lọc thống kê", expanded=True):
         c1, c2 = st.columns(2)
         with c1:
@@ -47,12 +51,13 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
             )
             source_filter = st.selectbox(
                 "Nguồn nhật ký",
-                ["all", "real", "demo_sample"],
+                ["real", "all", "demo_sample"],
                 format_func=lambda x: {
-                    "all": "Tất cả (Thực tế + Minh họa)",
-                    "real": "Chỉ nhật ký thực tế",
-                    "demo_sample": "Chỉ dữ liệu minh họa",
+                    "real": "Chỉ nhật ký của tôi (Thực tế)",
+                    "all": "Tất cả (Thực tế + Dữ liệu mẫu)",
+                    "demo_sample": "Chỉ xem dữ liệu mẫu minh họa",
                 }[x],
+                key="dash_source_filter",
             )
         with c2:
             label_filter = st.selectbox(
@@ -76,6 +81,10 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
         route_label=label_filter,
         data_source=source_filter,
     )
+    if df_filtered.empty and source_filter == "real" and (df_all["data_source"] == "demo_sample").any():
+        st.info("Bạn chưa có chuyến đi thực tế nào. Bật dữ liệu mẫu bên dưới nếu muốn xem thử biểu đồ minh họa.")
+        st.button("👁️ Xem thử với dữ liệu mẫu minh họa", on_click=_enable_demo_stats_view, width="stretch")
+
     metrics = compute_dashboard_metrics(df_filtered)
 
     # KPI tổng quan (hàng 1 & 2)
@@ -93,18 +102,18 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
 
     k4, k5, k6 = st.columns(3)
     k4.metric(
-        "Trung vị thời lượng",
-        f"{metrics['median_actual_minutes']:.1f} phút" if metrics["median_actual_minutes"] is not None else "—",
+        "Thời lượng phổ biến",
+        f"{round(metrics['median_actual_minutes'])} phút" if metrics["median_actual_minutes"] is not None else "—",
     )
     month_lbl = f"tháng {metrics['current_month_label']}" if metrics["current_month_label"] else "trong kỳ"
     month_min = metrics["current_month_minutes"]
     k5.metric(
         f"Tổng thời gian ({month_lbl})",
-        f"{month_min / 60:.1f} giờ ({month_min:.0f}p)" if month_min >= 60 else f"{month_min:.0f} phút",
+        f"{month_min / 60:.1f} giờ ({round(month_min)} phút)" if month_min >= 60 else f"{round(month_min)} phút",
     )
     k6.metric(
         "Tỷ lệ đến đúng giờ",
-        f"{metrics['on_time_rate_pct']:.1f}%" if metrics["on_time_rate_pct"] is not None else "—",
+        f"{round(metrics['on_time_rate_pct'])}%" if metrics["on_time_rate_pct"] is not None else "—",
         help=f"{metrics['on_time_count']}/{metrics['evaluated_punctuality_count']} chuyến đến kịp giờ hẹn hoặc không trễ quá 3 phút so với dự kiến.",
     )
 
@@ -115,20 +124,20 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
         if md:
             st.info(
                 f"⚠️ **Tuyến hay trễ nhất:** `{md['route_key']}`  \n"
-                f"Trễ TB **+{md['avg_delta_minutes']:.1f} phút** ({md['late_trips']}/{md['total_trips']} chuyến trễ)"
+                f"Trễ trung bình **+{round(md['avg_delta_minutes'])} phút** ({md['late_trips']}/{md['total_trips']} chuyến trễ)"
             )
         else:
-            st.success("✅ Chưa ghi nhận tuyến nào có xu hướng trễ trung bình dương.")
+            st.success("✅ Chưa ghi nhận tuyến nào thường xuyên bị trễ.")
     with ins2:
         bw = metrics["best_time_window"]
         if bw:
-            delta_s = f" ({bw['avg_delta_minutes']:+.1f}p so với dự kiến)" if bw["avg_delta_minutes"] is not None else ""
+            delta_s = f" ({bw['avg_delta_minutes']:+.0f} phút so với dự kiến)" if bw["avg_delta_minutes"] is not None else ""
             st.info(
-                f"⚡ **Khung giờ hiệu quả nhất:**  \n{bw['time_window']}  \n"
-                f"TB **{bw['avg_actual_minutes']:.1f} phút**{delta_s} · {bw['trips']} chuyến"
+                f"⚡ **Khung giờ đi nhanh nhất:**  \n{bw['time_window']}  \n"
+                f"Trung bình **{round(bw['avg_actual_minutes'])} phút**{delta_s} · {bw['trips']} chuyến"
             )
         else:
-            st.info("⚡ Chưa đủ dữ liệu để đánh giá khung giờ hiệu quả nhất.")
+            st.info("⚡ Chưa đủ dữ liệu để đánh giá khung giờ đi nhanh nhất.")
     with ins3:
         mc = metrics["month_comparison"]
         if mc and mc["has_previous_data"]:
@@ -168,7 +177,7 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
             x="week",
             y="total_fare_vnd",
             text="total_fare_vnd",
-            labels={"week": "Tuần (ISO)", "total_fare_vnd": "Tổng chi phí (VNĐ)"},
+            labels={"week": "Tuần", "total_fare_vnd": "Tổng chi phí (VNĐ)"},
             color_discrete_sequence=[c_tok["brandPrimary"]],
         )
         fig_week.update_traces(texttemplate="%{text:,.0f} đ", textposition="outside")
@@ -274,7 +283,7 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
             check_mode = st.radio(
                 "Chế độ",
                 ["normal", "exam"],
-                format_func=lambda m: "Ngày thường" if m == "normal" else "Hôm nay đi thi",
+                format_func=lambda m: "Ngày thường" if m == "normal" else "Đi sớm cho chắc",
                 horizontal=True,
                 key="dash_check_mode",
             )
@@ -309,18 +318,18 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
     else:
         st.info("Cần có chuyến đã hoàn tất trong bộ lọc để giải thích giờ xuất phát.")
 
-    # 5. Học máy mở rộng (scikit-learn MAE vs Baseline trung vị)
-    with st.expander("🤖 Đánh giá học máy mở rộng (scikit-learn MAE vs Baseline trung vị)"):
+    # 5. Thông tin kỹ thuật (đánh giá độ chính xác mô hình dự đoán)
+    with st.expander("🔧 Thông tin kỹ thuật (Độ chính xác dự đoán thời gian)", expanded=False):
         ml_res = evaluate_duration_regression(completed_df)
         if not ml_res["ready"]:
             st.info(ml_res["message"])
         else:
             st.success(ml_res["message"])
             mc1, mc2, mc3 = st.columns(3)
-            mc1.metric("MAE Hồi quy (Ridge)", f"{ml_res['mae_ml']:.2f} phút")
-            mc2.metric("MAE Baseline Trung vị", f"{ml_res['mae_baseline_median']:.2f} phút")
-            mc3.metric("Chênh lệch MAE", f"{ml_res['improvement_minutes']:+.2f} phút")
+            mc1.metric("Sai số mô hình (Ridge)", f"{ml_res['mae_ml']:.2f} phút")
+            mc2.metric("Sai số cách tính trung vị", f"{ml_res['mae_baseline_median']:.2f} phút")
+            mc3.metric("Mức cải thiện", f"{ml_res['improvement_minutes']:+.2f} phút")
             st.caption(
-                f"Tách theo thời gian: {ml_res['train_count']} chuyến trước huấn luyện → "
-                f"{ml_res['test_count']} chuyến ghi nhận về sau kiểm thử."
+                f"Đánh giá theo thời gian: {ml_res['train_count']} chuyến trước để học → "
+                f"{ml_res['test_count']} chuyến sau để kiểm tra."
             )

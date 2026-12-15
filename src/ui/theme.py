@@ -332,6 +332,114 @@ def render_theme_switcher() -> str:
     return str(chosen or current)
 
 
+_POPUP_DEFAULT_TITLES: dict[str, str] = {
+    "success": "✅ Thông báo thành công",
+    "info": "ℹ️ Thông báo",
+    "warning": "⚠️ Lưu ý",
+    "error": "❌ Không thực hiện được",
+}
+
+
+def push_action_popup(
+    level: str,
+    message: str,
+    title: str | None = None,
+    nav_page: str | None = None,
+    nav_label: str | None = None,
+) -> None:
+    """Đưa thông báo thao tác vào hàng đợi để bật pop-up ngay sau st.rerun()."""
+    st.session_state["sg_action_popup"] = {
+        "level": level,
+        "message": message,
+        "title": title or _POPUP_DEFAULT_TITLES.get(level, "🔔 Thông báo"),
+        "nav_page": nav_page,
+        "nav_label": nav_label,
+    }
+
+
+def _go_popup_nav(target_page: str) -> None:
+    st.session_state["nav_page"] = target_page
+
+
+def _rerun_app() -> None:
+    try:
+        st.rerun(scope="app")
+    except TypeError:
+        st.rerun()
+
+
+if hasattr(st, "dialog"):
+    @st.dialog("🔔 Thông báo")
+    def _action_popup_dialog(
+        level: str,
+        message: str,
+        title: str,
+        nav_page: str | None = None,
+        nav_label: str | None = None,
+    ) -> None:
+        if title:
+            st.markdown(f"#### {title}")
+        if level == "success":
+            st.success(message)
+        elif level == "warning":
+            st.warning(message)
+        elif level == "error":
+            st.error(message)
+        else:
+            st.info(message)
+
+        if nav_page and nav_label:
+            c1, c2 = st.columns(2)
+            with c1:
+                if st.button(
+                    nav_label,
+                    key="sg_popup_nav_btn",
+                    type="primary",
+                    width="stretch",
+                ):
+                    st.session_state["nav_page"] = nav_page
+                    _rerun_app()
+            with c2:
+                if st.button("Đóng", key="sg_popup_close_btn", width="stretch"):
+                    _rerun_app()
+        else:
+            if st.button("Đóng", key="sg_popup_close_btn", type="primary", width="stretch"):
+                _rerun_app()
+
+
+def show_action_popup_now(
+    level: str,
+    message: str,
+    title: str | None = None,
+    nav_page: str | None = None,
+    nav_label: str | None = None,
+) -> None:
+    """Hiển thị ngay pop-up modal + toast cho thao tác hiện tại."""
+    st.session_state.pop("sg_action_popup", None)
+    resolved_title = title or _POPUP_DEFAULT_TITLES.get(level, "🔔 Thông báo")
+    if hasattr(st, "toast"):
+        icon = {"success": "✅", "info": "ℹ️", "warning": "⚠️", "error": "❌"}.get(level, "🔔")
+        st.toast(message, icon=icon)
+    if hasattr(st, "dialog"):
+        _action_popup_dialog(level, message, resolved_title, nav_page, nav_label)
+    else:
+        getattr(st, level if level in ("success", "info", "warning", "error") else "info")(message)
+
+
+def render_action_popup_if_needed() -> None:
+    """Kiểm tra và bật pop-up thông báo đang chờ sau khi rerun."""
+    payload = st.session_state.pop("sg_action_popup", None)
+    if not isinstance(payload, dict) or not payload.get("message"):
+        return
+    show_action_popup_now(
+        level=str(payload.get("level", "info")),
+        message=str(payload["message"]),
+        title=payload.get("title"),
+        nav_page=payload.get("nav_page"),
+        nav_label=payload.get("nav_label"),
+    )
+
+
 def render_theme_css(mode: str | None = None) -> None:
     """Tiêm toàn bộ Design Tokens CSS (Be Vietnam Pro / Lexend, tabular-nums, WCAG 2.2 AA/AAA)."""
     tk = get_tokens(mode)
@@ -997,7 +1105,7 @@ def render_voice_and_share_bar(
 
     safe_speech = json.dumps(speech_text, ensure_ascii=False)
     safe_share = json.dumps(share_text, ensure_ascii=False)
-    height = 72 if tk["is_easy"] else 58
+    height = 112 if tk["is_easy"] else 96
 
     html = f"""
     <!doctype html>
@@ -1007,9 +1115,14 @@ def render_voice_and_share_bar(
         background: transparent;
         font-family: {font};
         display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 2px 0;
+      }}
+      .btn-row {{
+        display: flex;
         gap: 8px;
         align-items: center;
-        padding: 2px 0;
       }}
       button {{
         flex: 1;
@@ -1044,21 +1157,65 @@ def render_voice_and_share_bar(
         color: {c['semanticSuccessText']};
         border-color: {c['semanticSuccessText']};
       }}
+      .fb-row {{
+        display: none;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        color: {c['textSecondary']};
+      }}
+      .fb-row.show {{
+        display: flex;
+      }}
+      .fb-input {{
+        flex: 1;
+        min-width: 0;
+        padding: 5px 8px;
+        border-radius: 8px;
+        border: 1px solid {c['borderDefault']};
+        background: {c['bgSurfaceSubtle']};
+        color: {c['textPrimary']};
+        font-family: {font};
+        font-size: 12.5px;
+      }}
     </style></head>
     <body>
-      <button id="speakBtn_{key_suffix}" type="button">🔊 Đọc hướng dẫn</button>
-      <button id="shareBtn_{key_suffix}" type="button">📤 Gửi người thân</button>
+      <div class="btn-row">
+        <button id="speakBtn_{key_suffix}" type="button">🔊 Đọc hướng dẫn</button>
+        <button id="shareBtn_{key_suffix}" type="button">📤 Gửi người thân</button>
+      </div>
+      <div id="fbRow_{key_suffix}" class="fb-row">
+        <span id="fbMsg_{key_suffix}"></span>
+        <input id="fbInput_{key_suffix}" class="fb-input" type="text" readonly hidden />
+      </div>
       <script>
         (function() {{
           const speechText = {safe_speech};
           const shareText = {safe_share};
           const speakBtn = document.getElementById("speakBtn_{key_suffix}");
           const shareBtn = document.getElementById("shareBtn_{key_suffix}");
+          const fbRow = document.getElementById("fbRow_{key_suffix}");
+          const fbMsg = document.getElementById("fbMsg_{key_suffix}");
+          const fbInput = document.getElementById("fbInput_{key_suffix}");
           let isSpeaking = false;
+
+          function showFeedback(msg, copyFallbackText) {{
+            fbMsg.textContent = msg || "";
+            if (copyFallbackText) {{
+              fbInput.hidden = false;
+              fbInput.value = copyFallbackText.replace(/\\n+/g, " | ");
+              setTimeout(() => {{
+                try {{ fbInput.focus(); fbInput.select(); }} catch (e) {{}}
+              }}, 30);
+            }} else {{
+              fbInput.hidden = true;
+            }}
+            fbRow.classList.toggle("show", Boolean(msg || copyFallbackText));
+          }}
 
           speakBtn.addEventListener("click", function() {{
             if (!("speechSynthesis" in window)) {{
-              speakBtn.textContent = "⚠️ Trình duyệt không hỗ trợ đọc";
+              showFeedback("⚠️ Trình duyệt này không hỗ trợ đọc giọng nói.", "");
               return;
             }}
             if (isSpeaking) {{
@@ -1066,43 +1223,70 @@ def render_voice_and_share_bar(
               isSpeaking = false;
               speakBtn.classList.remove("speaking");
               speakBtn.textContent = "🔊 Đọc hướng dẫn";
+              showFeedback("", "");
               return;
             }}
             window.speechSynthesis.cancel();
             const utter = new SpeechSynthesisUtterance(speechText);
             utter.lang = "vi-VN";
-            utter.rate = 0.96;
+            utter.rate = 0.94;
+            const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+            const viVoice = voices.find((v) => (v.lang || "").toLowerCase().startsWith("vi"));
+            if (viVoice) {{
+              utter.voice = viVoice;
+              showFeedback("", "");
+            }} else if (voices.length > 0) {{
+              showFeedback("⚠️ Thiết bị chưa cài giọng tiếng Việt (vi-VN) — âm thanh có thể chưa chuẩn.", "");
+            }}
             utter.onstart = function() {{
               isSpeaking = true;
               speakBtn.classList.add("speaking");
               speakBtn.textContent = "⏹️ Dừng đọc";
             }};
-            utter.onend = utter.onerror = function() {{
+            utter.onend = function() {{
               isSpeaking = false;
               speakBtn.classList.remove("speaking");
               speakBtn.textContent = "🔊 Đọc hướng dẫn";
+            }};
+            utter.onerror = function() {{
+              isSpeaking = false;
+              speakBtn.classList.remove("speaking");
+              speakBtn.textContent = "🔊 Đọc hướng dẫn";
+              showFeedback("⚠️ Không phát được âm thanh trên thiết bị này.", "");
             }};
             window.speechSynthesis.speak(utter);
           }});
 
           shareBtn.addEventListener("click", async function() {{
-            try {{
-              if (navigator.share) {{
+            if (navigator.share) {{
+              try {{
                 await navigator.share({{ title: "Lộ trình Sài Gòn – Di Chuyển Xanh", text: shareText }});
                 shareBtn.classList.add("copied");
                 shareBtn.textContent = "✅ Đã chia sẻ";
-              }} else if (navigator.clipboard && navigator.clipboard.writeText) {{
+                showFeedback("", "");
+                setTimeout(() => {{
+                  shareBtn.classList.remove("copied");
+                  shareBtn.textContent = "📤 Gửi người thân";
+                }}, 2600);
+                return;
+              }} catch (err) {{
+                if (err && err.name === "AbortError") return;
+              }}
+            }}
+            if (navigator.clipboard && navigator.clipboard.writeText) {{
+              try {{
                 await navigator.clipboard.writeText(shareText);
                 shareBtn.classList.add("copied");
                 shareBtn.textContent = "✅ Đã sao chép gửi người thân";
-              }} else {{
-                window.prompt("Sao chép lịch trình gửi người thân:", shareText);
-              }}
-              setTimeout(() => {{
-                shareBtn.classList.remove("copied");
-                shareBtn.textContent = "📤 Gửi người thân";
-              }}, 2600);
-            }} catch (e) {{}}
+                showFeedback("", "");
+                setTimeout(() => {{
+                  shareBtn.classList.remove("copied");
+                  shareBtn.textContent = "📤 Gửi người thân";
+                }}, 2600);
+                return;
+              }} catch (err) {{}}
+            }}
+            showFeedback("📋 Chạm giữ ô bên để sao chép:", shareText);
           }});
         }})();
       </script>

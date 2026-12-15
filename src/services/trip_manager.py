@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+import json
 from typing import Any
 
 from sqlalchemy import Engine, and_, asc, delete, desc, func, select, update
@@ -61,6 +62,38 @@ def format_fare_display(fare_vnd: int | None) -> str:
 # --- Hành trình quen thuộc (saved_routes) ---
 
 
+def parse_saved_route_addr_meta(notes: str | None) -> dict[str, Any] | None:
+    """Giải mã thông tin địa chỉ lưu kèm trong saved_routes.notes (tiền tố ADDR:)."""
+    if not notes or not str(notes).startswith("ADDR:"):
+        return None
+    try:
+        data = json.loads(str(notes)[5:])
+        if isinstance(data, dict) and data.get("start") and data.get("end"):
+            return data
+    except (TypeError, ValueError):
+        return None
+    return None
+
+
+def _same_saved_address_meta(a: dict[str, Any] | None, b: dict[str, Any] | None) -> bool:
+    if not a or not b:
+        return False
+    try:
+        if (
+            round(float(a["start_lat"]), 4) == round(float(b["start_lat"]), 4)
+            and round(float(a["start_lon"]), 4) == round(float(b["start_lon"]), 4)
+            and round(float(a["end_lat"]), 4) == round(float(b["end_lat"]), 4)
+            and round(float(a["end_lon"]), 4) == round(float(b["end_lon"]), 4)
+        ):
+            return True
+    except (KeyError, TypeError, ValueError):
+        pass
+    return (
+        str(a.get("start", "")).strip().casefold() == str(b.get("start", "")).strip().casefold()
+        and str(a.get("end", "")).strip().casefold() == str(b.get("end", "")).strip().casefold()
+    )
+
+
 def save_favorite_route(
     engine: Engine,
     user_id: int,
@@ -72,12 +105,18 @@ def save_favorite_route(
     default_arrival_time: str | None = None,
     route_signature: str | None = None,
     notes: str | None = None,
+    deduplicate: bool = False,
 ) -> dict[str, Any]:
     """Lưu hoặc cập nhật hành trình quen thuộc (vd: Nhà → Trường) của người dùng."""
     clean_label = label.strip()
     if not clean_label:
         raise ValueError("Tên hành trình quen thuộc không được để trống.")
+    safe_criterion = preferred_criterion if preferred_criterion in ("time", "fare", "transfers") else "time"
     now = now_vn()
+    new_addr_meta = parse_saved_route_addr_meta(notes)
+
+    already_existed = False
+    sr_id: int | None = None
 
     with engine.begin() as conn:
         existing = conn.execute(
@@ -87,29 +126,53 @@ def save_favorite_route(
         ).mappings().first()
 
         if existing is not None:
-            conn.execute(
-                update(saved_routes)
-                .where(saved_routes.c.id == existing["id"])
-                .values(
-                    origin_stop_code=origin_stop_code,
-                    dest_stop_code=dest_stop_code,
-                    preferred_criterion=preferred_criterion,
-                    payment_method=payment_method,
-                    default_arrival_time=default_arrival_time,
-                    route_signature=route_signature,
-                    notes=notes,
-                    updated_at=now,
+            if deduplicate:
+                sr_id = int(existing["id"])
+                already_existed = True
+            else:
+                conn.execute(
+                    update(saved_routes)
+                    .where(saved_routes.c.id == existing["id"])
+                    .values(
+                        origin_stop_code=origin_stop_code,
+                        dest_stop_code=dest_stop_code,
+                        preferred_criterion=safe_criterion,
+                        payment_method=payment_method,
+                        default_arrival_time=default_arrival_time,
+                        route_signature=route_signature,
+                        notes=notes,
+                        updated_at=now,
+                    )
                 )
-            )
-            sr_id = int(existing["id"])
-        else:
+                sr_id = int(existing["id"])
+        elif deduplicate:
+            user_rows = conn.execute(
+                select(saved_routes).where(saved_routes.c.user_id == user_id)
+            ).mappings().all()
+            for cand in user_rows:
+                cand_addr = parse_saved_route_addr_meta(cand.get("notes"))
+                if new_addr_meta is not None:
+                    if _same_saved_address_meta(new_addr_meta, cand_addr):
+                        sr_id = int(cand["id"])
+                        already_existed = True
+                        break
+                elif cand_addr is None and (
+                    cand["origin_stop_code"] == origin_stop_code
+                    and cand["dest_stop_code"] == dest_stop_code
+                    and (not route_signature or cand.get("route_signature") == route_signature)
+                ):
+                    sr_id = int(cand["id"])
+                    already_existed = True
+                    break
+
+        if sr_id is None:
             res = conn.execute(
                 saved_routes.insert().values(
                     user_id=user_id,
                     label=clean_label,
                     origin_stop_code=origin_stop_code,
                     dest_stop_code=dest_stop_code,
-                    preferred_criterion=preferred_criterion,
+                    preferred_criterion=safe_criterion,
                     payment_method=payment_method,
                     default_arrival_time=default_arrival_time,
                     route_signature=route_signature,
@@ -120,7 +183,10 @@ def save_favorite_route(
             )
             sr_id = int(res.inserted_primary_key[0])
 
-    return get_saved_route(engine, user_id, sr_id)  # type: ignore[return-value]
+    result = get_saved_route(engine, user_id, sr_id)
+    assert result is not None
+    result["already_existed"] = already_existed
+    return result
 
 
 def get_saved_route(engine: Engine, user_id: int, saved_route_id: int) -> dict[str, Any] | None:
@@ -590,6 +656,38 @@ def start_trip(
         )
         updated = dict(conn.execute(select(trips).where(trips.c.id == trip_id)).mappings().one())
         return _attach_legs(conn, updated), True
+
+
+def cancel_active_trip(
+    engine: Engine,
+    user_id: int,
+    trip_id: int,
+) -> dict[str, Any]:
+    """Hủy chuyến đang đi (trả về trạng thái Dự kiến để tránh tạo bản ghi 0 phút làm sai thống kê)."""
+    with engine.begin() as conn:
+        row = conn.execute(select(trips).where(trips.c.id == trip_id)).mappings().first()
+        if row is None:
+            raise ValueError("Không tìm thấy chuyến đi.")
+        if int(row["user_id"]) != int(user_id):
+            raise PermissionError("Bạn không có quyền thao tác chuyến đi của người dùng khác.")
+        if row["status"] != "in_progress":
+            raise ValueError("Chỉ có thể hủy chuyến đang ở trạng thái Đang đi.")
+
+        conn.execute(
+            update(trips)
+            .where(trips.c.id == trip_id)
+            .values(
+                status="planned",
+                started_at=None,
+                ended_at=None,
+                actual_minutes=None,
+                wait_minutes=None,
+                actual_fare_vnd=None,
+                updated_at=now_vn(),
+            )
+        )
+        updated = dict(conn.execute(select(trips).where(trips.c.id == trip_id)).mappings().one())
+        return _attach_legs(conn, updated)
 
 
 def complete_trip(

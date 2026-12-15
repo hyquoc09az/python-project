@@ -27,11 +27,10 @@ def render_lookup_page(engine: Engine) -> None:
 def _render_osm_lookup() -> None:
     bus_routes = load_osm_routes("bus")
     route_codes = {route["ref"] for route in bus_routes if route["ref"]}
-    st.markdown("#### Bản đồ mạng lưới TP.HCM")
+    st.markdown("#### Bản đồ tuyến xe buýt & Metro TP.HCM")
     st.caption(
-        f"{len(route_codes)} mã buýt và {len(bus_routes)} quan hệ tuyến có dữ liệu trong snapshot "
-        f"ngày 10/10/2026. Mỗi chiều hoặc biến thể có thể là một quan hệ tuyến. "
-        f"[© OpenStreetMap contributors · ODbL]({OSM_LICENSE_URL})"
+        f"Hiện có {len(route_codes)} mã tuyến xe buýt và tuyến Metro số 1. "
+        "Chọn mã tuyến bên dưới để xem lộ trình và danh sách các trạm đi qua."
     )
     mode_label = st.radio("Phương tiện", ["Xe buýt", "Metro số 1"], horizontal=True, key="osm_mode")
     mode = "bus" if mode_label == "Xe buýt" else "metro"
@@ -55,23 +54,35 @@ def _render_osm_lookup() -> None:
         stations, _ = clean_metro_stations()
         stations = stations.sort_values("station_sequence", ascending=route["fr"] == "Bến Thành")
         route = {**route, "s": list(stations[["lon", "lat", "stop_name"]].itertuples(index=False, name=None))}
-        st.caption("Đường ray từ OpenStreetMap · 14 ga từ dữ liệu Citylines trong dự án.")
+        st.caption("14 ga Metro số 1 từ Bến Thành đến Bến xe Suối Tiên.")
     if mode == "metro":
         window = hours("M1", now_vn().date())
         if window:
-            st.info(f"Metro 1 hôm nay · {window[0]}–{window[1]}")
+            st.info(f"Giờ chạy Metro số 1 hôm nay: {window[0]} – {window[1]}")
     elif route.get("oh"):
         code = route["ref"]
         if code in ("153", "154", "155", "156V"):
             refs = [code + "_DI", code + "_VE"] if code in ("153", "154") else [code + "_VONG"]
             spans = ["–".join(hours(r, now_vn().date())) for r in refs]
-            st.caption("Giờ tham khảo · " + ("Lượt đi " + spans[0] + " · Lượt về " + spans[1]
-                                            if len(spans) == 2 else spans[0]))
+            st.caption("Giờ hoạt động tham khảo: " + ("Lượt đi " + spans[0] + " · Lượt về " + spans[1]
+                                                       if len(spans) == 2 else spans[0]))
         else:
-            st.caption(f"Khung hoạt động theo OpenStreetMap · {route['oh']}")
+            st.caption(f"Giờ hoạt động tham khảo: {route['oh']}")
     theme_mode = get_theme_mode()
-    overview = mode == "bus" and st.checkbox("Hiện tất cả tuyến buýt trong snapshot")
-    fmap = build_network_map(bus_routes if overview else [route], mode, show_stops=not overview, theme_mode=theme_mode)
+    overview = mode == "bus" and st.checkbox("Xem nhiều tuyến buýt cùng lúc (chia nhóm để máy chạy mượt)")
+    if overview:
+        page_size = 25
+        total_pages = max(1, (len(bus_routes) + page_size - 1) // page_size)
+        page_num = st.selectbox(
+            "Chọn nhóm tuyến hiển thị",
+            list(range(1, total_pages + 1)),
+            format_func=lambda p: f"Nhóm {p}/{total_pages} (tuyến {(p - 1) * page_size + 1}–{min(p * page_size, len(bus_routes))})",
+            key="lookup_bus_overview_page",
+        )
+        subset = bus_routes[(page_num - 1) * page_size : page_num * page_size]
+        fmap = build_network_map(subset, mode, show_stops=False, theme_mode=theme_mode)
+    else:
+        fmap = build_network_map([route], mode, show_stops=True, theme_mode=theme_mode)
     st_folium(
         fmap,
         width=None,
@@ -81,31 +92,44 @@ def _render_osm_lookup() -> None:
     )
     if overview:
         return
-    if mode == "bus":
-        st.caption(f"Quan hệ OSM {route.get('id', '—')} · Dữ liệu tra cứu, đối chiếu lại lịch và điểm đón trước khi đi.")
     if route.get("s"):
+        st.markdown("**Danh sách trạm đi qua**")
         st.dataframe(
             pd.DataFrame(
-                [(i, name or "Chưa có tên", lat, lon) for i, (lon, lat, name) in enumerate(route["s"], 1)],
-                columns=["Thứ tự", "Trạm", "Vĩ độ", "Kinh độ"],
+                [(i, name or "Chưa có tên") for i, (_, _, name) in enumerate(route["s"], 1)],
+                columns=["Thứ tự", "Tên trạm"],
             ),
             width="stretch", hide_index=True,
         )
+    with st.expander("ℹ️ Thông tin kỹ thuật (OpenStreetMap & tọa độ)", expanded=False):
+        st.caption(
+            f"Nguồn bản đồ: {len(bus_routes)} lộ trình buýt từ dữ liệu tổng hợp ngày 10/10/2026 · "
+            f"[© OpenStreetMap contributors · ODbL]({OSM_LICENSE_URL})"
+        )
+        if mode == "bus":
+            st.caption(f"Mã đối chiếu bản đồ: {route.get('id', '—')}")
+        if route.get("s"):
+            st.dataframe(
+                pd.DataFrame(
+                    [(i, name or "Chưa có tên", lat, lon) for i, (lon, lat, name) in enumerate(route["s"], 1)],
+                    columns=["Thứ tự", "Trạm", "Vĩ độ", "Kinh độ"],
+                ),
+                width="stretch", hide_index=True,
+            )
 
 
 def _render_database_lookup(engine: Engine) -> None:
     st.caption(
-        "Các tuyến được đánh dấu Tìm đường có cạnh định tuyến trong cơ sở dữ liệu. "
-        "Mạng OpenStreetMap phía trên dùng cho tra cứu và hiển thị."
+        "Danh sách các tuyến và thứ tự trạm dùng để tìm đường và gợi ý giờ đi trong ứng dụng."
     )
 
     routes_list = lookup_network_routes(engine)
     if routes_list:
         df_routes = pd.DataFrame(routes_list)
         df_routes["Phạm vi"] = df_routes["is_routable"].map(
-            {True: "✅ Tra cứu & Tìm đường", False: "📖 Chỉ tra cứu thứ tự trạm"}
+            {True: "✅ Hỗ trợ tìm đường", False: "📖 Chỉ tra cứu trạm"}
         )
-        st.markdown("#### Danh mục tuyến trong cơ sở dữ liệu")
+        st.markdown("#### Danh mục tuyến chính")
         st.dataframe(
             df_routes[["route_code", "route_name", "mode", "direction", "wait_min", "Phạm vi"]].rename(
                 columns={
@@ -138,16 +162,15 @@ def _render_database_lookup(engine: Engine) -> None:
         route_code=None if selected_route == "Tất cả" else selected_route,
         keyword=keyword or None,
     )
-    st.caption(f"Hiển thị **{len(rows)}** lượt trạm.")
+    st.caption(f"Tìm thấy **{len(rows)}** trạm dừng.")
     if rows:
         df_seq = pd.DataFrame(rows)
         st.dataframe(
-            df_seq[["route_code", "direction", "sequence", "stop_occurrence_id", "stop_name"]].rename(
+            df_seq[["route_code", "direction", "sequence", "stop_name"]].rename(
                 columns={
                     "route_code": "Tuyến",
                     "direction": "Chiều",
                     "sequence": "Thứ tự",
-                    "stop_occurrence_id": "Mã lượt trạm",
                     "stop_name": "Tên trạm",
                 }
             ),

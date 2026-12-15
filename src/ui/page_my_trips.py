@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
+from html import escape
 from typing import Any
 
 import streamlit as st
@@ -14,17 +15,22 @@ from src.db import DEFAULT_TZ, now_vn, to_vn_tz
 from src.services.city_planner import all_city_route_codes, network as city_network
 from src.services.dashboard_stats import list_user_route_codes, load_user_trips_df
 from src.services.route_planner import list_routable_stops, lookup_network_routes
+from src.services.walking import distance, navigation_url
 from src.ui.map_view import build_route_map
 from src.ui.searchable_select import searchable_select
 from src.ui.theme import (
     get_theme_mode,
     get_tokens,
+    push_action_popup,
     render_voice_and_share_bar,
+    show_action_popup_now,
     transit_badge_html,
+    transit_style,
     wayfinding_strip_html,
 )
 from src.services.trip_manager import (
     STATUS_LABELS,
+    cancel_active_trip,
     clone_trip_as_planned,
     complete_trip,
     create_manual_trip,
@@ -32,13 +38,154 @@ from src.services.trip_manager import (
     delete_trip,
     format_fare_display,
     get_active_trip,
+    get_trip,
     is_planned_trip_overdue,
     list_saved_routes,
     list_trips,
+    parse_saved_route_addr_meta,
     split_planned_trips,
     start_trip,
     update_trip,
 )
+
+
+def _leg_label_vi(leg: dict[str, Any]) -> str:
+    mode = leg.get("mode")
+    if mode == "walk":
+        return "🚶 Đi bộ"
+    if mode == "metro":
+        return "🚇 Metro số 1"
+    code = str(leg.get("route_code") or "").split("_")[0].strip()
+    return f"🚌 Xe buýt {code}" if code else "🚌 Xe buýt"
+
+
+def _use_saved_route_in_planner(saved_route: dict[str, Any]) -> None:
+    st.session_state["nav_page"] = "planner"
+    addr_meta = parse_saved_route_addr_meta(saved_route.get("notes"))
+    if addr_meta is not None:
+        o_lbl = str(addr_meta["start"])
+        d_lbl = str(addr_meta["end"])
+        st.session_state["planner_source_override"] = "Địa chỉ"
+        st.session_state["addr_start"] = o_lbl
+        st.session_state["addr_end"] = d_lbl
+        st.session_state["addr_start_place"] = (
+            {"label": o_lbl, "lat": float(addr_meta["start_lat"]), "lon": float(addr_meta["start_lon"])}
+            if addr_meta.get("start_lat") is not None and addr_meta.get("start_lon") is not None
+            else None
+        )
+        st.session_state["addr_end_place"] = (
+            {"label": d_lbl, "lat": float(addr_meta["end_lat"]), "lon": float(addr_meta["end_lon"])}
+            if addr_meta.get("end_lat") is not None and addr_meta.get("end_lon") is not None
+            else None
+        )
+        st.session_state["address_query"] = (o_lbl, d_lbl, bool(st.session_state.get("addr_online", True)))
+        st.session_state.pop("address_result", None)
+        st.session_state["addr_sync_seq"] = int(st.session_state.get("addr_sync_seq", 0)) + 1
+    else:
+        st.session_state["planner_source_override"] = "Ga và trạm quen thuộc"
+        st.session_state["planner_quick_saved_id"] = int(saved_route["id"])
+
+
+def _render_trip_detailed_guide(
+    engine: Engine,
+    user_id: int,
+    trip: dict[str, Any],
+    theme_mode: str,
+    key_prefix: str,
+) -> None:
+    """Cho phép xem lại ngay hướng dẫn chi tiết từng chặng và bản đồ ngay tại Chuyến của tôi."""
+    with st.expander("🧭 Mở hướng dẫn chi tiết từng chặng & bản đồ", expanded=False):
+        full_trip = trip if trip.get("legs") else (get_trip(engine, user_id, int(trip["id"])) or trip)
+        legs = full_trip.get("legs") or []
+        map_payload = _build_trip_map_option(engine, full_trip)
+        map_legs = map_payload[0].get("legs", []) if map_payload else []
+
+        if not legs:
+            st.info(
+                f"Chuyến #{full_trip['id']}: **{full_trip['origin_name']}** → **{full_trip['dest_name']}** "
+                "(chuyến nhập thủ công chưa có chi tiết từng chặng)."
+            )
+        else:
+            st.caption("Hướng dẫn từng bước để bạn đối chiếu ngay trên đường mà không cần quay lại trang Tìm đường.")
+            for idx, leg in enumerate(legs, start=1):
+                mode = leg["mode"]
+                code = leg.get("route_code")
+                ts = transit_style(mode, code, theme_mode)
+                color = ts["fill"]
+                p_min = round(float(leg.get("planned_minutes") or 0))
+                leg_coords = None
+                for ml in map_legs:
+                    if (
+                        ml.get("mode") == mode
+                        and ml.get("from_stop_name") == leg.get("from_stop_name")
+                        and ml.get("to_stop_name") == leg.get("to_stop_name")
+                        and len(ml.get("coordinates") or []) >= 2
+                    ):
+                        leg_coords = ml["coordinates"]
+                        break
+
+                if mode == "walk":
+                    dist_txt = ""
+                    if leg_coords:
+                        dist_txt = f" · ~{round(distance(leg_coords[0], leg_coords[-1]))} m"
+                    badge_html = transit_badge_html("walk", None, text=f"Chặng {idx}: Đi bộ", theme_mode=theme_mode)
+                    title = f"{p_min} phút{dist_txt}" if p_min > 0 else f"Đi bộ{dist_txt}"
+                elif mode == "metro":
+                    badge_html = transit_badge_html("metro", "M1", text=f"Chặng {idx}: Metro 1", theme_mode=theme_mode)
+                    title = f"{p_min} phút" if p_min > 0 else "Metro số 1"
+                else:
+                    ref = str(code or "").split("_")[0]
+                    badge_html = transit_badge_html("bus", code, text=f"Chặng {idx}: {ts['label']} {ref}", theme_mode=theme_mode)
+                    title = f"{p_min} phút" if p_min > 0 else f"{ts['label']} {ref}"
+
+                extra_bits: list[str] = []
+                if leg.get("wait_minutes") is not None:
+                    extra_bits.append(f"Chờ dự kiến ~{round(float(leg['wait_minutes']))} phút")
+                if leg.get("planned_fare_vnd") is not None:
+                    extra_bits.append(f"Vé ~{int(leg['planned_fare_vnd']):,} đ".replace(",", "."))
+                extra_html = (
+                    f"<div style='font-size:13px;opacity:0.85;margin-top:4px'>{' · '.join(extra_bits)}</div>"
+                    if extra_bits
+                    else ""
+                )
+                transfer_html = (
+                    "<div style='font-size:13px;font-weight:600;margin-top:4px'>🔄 Sau khi tới điểm này, chuyển sang chặng kế tiếp.</div>"
+                    if idx < len(legs)
+                    else ""
+                )
+
+                st.markdown(
+                    f"""
+                    <div class="sg-leg-card" style="border-left:5px solid {color}">
+                        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">
+                            <div>{badge_html}</div>
+                            <div style="font-weight:700;font-variant-numeric:tabular-nums">{escape(title)}</div>
+                        </div>
+                        <div style="margin-top:8px"><b>Từ:</b> {escape(leg["from_stop_name"])}</div>
+                        <div style="margin-top:3px"><b>Đến:</b> {escape(leg["to_stop_name"])}</div>
+                        {extra_html}
+                        {transfer_html}
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                if mode == "walk" and leg_coords and distance(leg_coords[0], leg_coords[-1]) >= 5:
+                    st.link_button(
+                        f"Mở chỉ đường đi bộ Chặng {idx} trên Google Maps ↗",
+                        navigation_url(leg_coords[0], leg_coords[-1]),
+                        key=f"{key_prefix}_gmap_{full_trip['id']}_{idx}",
+                    )
+
+        if map_payload is not None:
+            if st.checkbox("🗺️ Hiện bản đồ lộ trình", value=False, key=f"{key_prefix}_detail_map_{full_trip['id']}"):
+                m_opt, m_stops = map_payload
+                st_folium(
+                    build_route_map(m_opt, m_stops, theme_mode=theme_mode),
+                    width=None,
+                    height=340,
+                    returned_objects=[],
+                    key=f"{key_prefix}_detail_map_view_{full_trip['id']}_{theme_mode}",
+                )
 
 
 def _fmt_dt(dt: datetime | None) -> str:
@@ -147,7 +294,8 @@ def _build_trip_map_option(engine: Engine, trip: dict[str, Any]) -> tuple[dict[s
 def _set_flash(level: str, message: str) -> None:
     seq = int(st.session_state.get("my_trips_flash_seq", 0)) + 1
     st.session_state["my_trips_flash_seq"] = seq
-    st.session_state["my_trips_flash"] = (level, message, seq)
+    st.session_state["my_trips_scroll_seq"] = seq
+    push_action_popup(level, message)
 
 
 def _scroll_to_top(seq: int) -> None:
@@ -192,18 +340,91 @@ def _scroll_to_top(seq: int) -> None:
         components.html(scroll_html, height=0)
 
 
+def _rerun_app() -> None:
+    try:
+        st.rerun(scope="app")
+    except TypeError:
+        st.rerun()
+
+
+def _reset_planner_after_trip_change() -> None:
+    """Làm mới trạng thái trang Tìm đường (xóa nút 'Mở Chuyến của tôi để bấm Bắt đầu' & kết quả cũ) sau khi hoàn tất/hủy chuyến."""
+    for k in (
+        "planner_last_saved_id",
+        "addr_save_planned_trip_saved_id",
+        "addr_save_walk_close_saved_id",
+        "addr_save_walk_night_saved_id",
+        "address_query",
+        "address_result",
+        "address_result_key",
+        "near_key",
+        "near_stops",
+        "last_recorded_resolved_pair",
+        "addr_start",
+        "addr_end",
+        "addr_start_place",
+        "addr_end_place",
+    ):
+        st.session_state.pop(k, None)
+    st.session_state["addr_sync_seq"] = int(st.session_state.get("addr_sync_seq", 0)) + 1
+    st.session_state["fp_sync_seq"] = int(st.session_state.get("fp_sync_seq", 0)) + 1
+
+
 def _render_flash() -> None:
-    flash = st.session_state.pop("my_trips_flash", None)
-    if not flash:
-        return
-    level, message, seq = flash
-    if level == "success":
-        st.success(message)
-    elif level == "warning":
-        st.warning(message)
-    else:
-        st.info(message)
-    _scroll_to_top(seq)
+    seq = st.session_state.pop("my_trips_scroll_seq", None)
+    if seq is not None:
+        _scroll_to_top(int(seq))
+
+
+if hasattr(st, "dialog"):
+    @st.dialog("⚠️ Xác nhận kết thúc chuyến sớm")
+    def _confirm_short_done_dialog(
+        engine: Engine,
+        user_id: int,
+        trip_id: int,
+        fare_val: int | None,
+        wait_val: float | None,
+        note_input: str,
+    ) -> None:
+        st.warning(
+            "⚠️ Chuyến đi mới bắt đầu chưa tới 2 phút (có thể bạn lỡ tay bấm nhầm). "
+            "Bạn muốn hủy chuyến đang đi hay vẫn lưu kết quả?"
+        )
+        cf1, cf2 = st.columns(2)
+        with cf1:
+            if st.button(
+                "✅ Đúng, vẫn xác nhận đã đến nơi",
+                key=f"active_force_done_{trip_id}",
+                type="primary",
+                width="stretch",
+            ):
+                updated, changed = complete_trip(
+                    engine,
+                    user_id,
+                    trip_id,
+                    actual_fare_vnd=fare_val,
+                    wait_minutes=wait_val,
+                    notes=note_input,
+                )
+                _reset_planner_after_trip_change()
+                if changed:
+                    _set_flash(
+                        "success",
+                        f"Đã hoàn tất chuyến #{updated['id']}! Thời lượng thực tế: {round(updated['actual_minutes'])} phút.",
+                    )
+                else:
+                    _set_flash("info", "Chuyến đã được chốt trước đó — mốc kết thúc được giữ nguyên.")
+                _rerun_app()
+        with cf2:
+            if st.button(
+                "❌ Hủy chuyến đang đi",
+                key=f"active_confirm_cancel_{trip_id}",
+                width="stretch",
+            ):
+                cancel_active_trip(engine, user_id, trip_id)
+                _reset_planner_after_trip_change()
+                _set_flash("info", f"Đã hủy chuyến đang đi #{trip_id} và đưa lại về mục Dự kiến.")
+                _rerun_app()
 
 
 def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
@@ -230,7 +451,7 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
             wayfinding_strip_html(
                 "🟢",
                 f"CHUYẾN ĐANG ĐI (#{active_trip['id']}) · {active_trip['route_label']}",
-                f"Bắt đầu lúc {_fmt_dt(active_trip['started_at'])} · Đã di chuyển ~{elapsed_min:.1f} phút · Chuẩn bị xuống đúng trạm!",
+                f"Bắt đầu lúc {_fmt_dt(active_trip['started_at'])} · Đã di chuyển ~{round(elapsed_min)} phút · Chuẩn bị xuống đúng trạm!",
                 theme_mode,
             ),
             unsafe_allow_html=True,
@@ -256,79 +477,169 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 + "</div>",
                 unsafe_allow_html=True,
             )
+        leg_speech_parts = []
+        for idx, l in enumerate(active_trip.get("legs") or [], start=1):
+            if l["mode"] == "walk":
+                leg_speech_parts.append(f"Chặng {idx}: đi bộ từ {l['from_stop_name']} đến {l['to_stop_name']}.")
+            elif l["mode"] == "metro":
+                leg_speech_parts.append(f"Chặng {idx}: đi Metro số 1 từ {l['from_stop_name']} đến {l['to_stop_name']}.")
+            else:
+                ref = str(l.get("route_code") or "").split("_")[0]
+                leg_speech_parts.append(f"Chặng {idx}: đi xe buýt tuyến {ref} từ {l['from_stop_name']} đến {l['to_stop_name']}.")
         active_speech = (
             f"Bạn đang đi chuyến {active_trip['route_label']}, bắt đầu lúc {_fmt_dt(active_trip['started_at'])}, "
-            f"đã đi khoảng {elapsed_min:.0f} phút. Điểm đến là {active_trip['dest_name']}."
+            f"đã đi khoảng {round(elapsed_min)} phút. "
+            + (" ".join(leg_speech_parts) if leg_speech_parts else f"Điểm đến là {active_trip['dest_name']}.")
         )
         active_share = (
             f"🟢 Mình đang trên chuyến {active_trip['route_label']} (Sài Gòn – Di Chuyển Xanh)\n"
-            f"⏰ Bắt đầu: {_fmt_dt(active_trip['started_at'])} (đã đi ~{elapsed_min:.0f} phút)\n"
+            f"⏰ Bắt đầu: {_fmt_dt(active_trip['started_at'])} (đã đi ~{round(elapsed_min)} phút)\n"
             f"📍 Điểm đi: {active_trip['origin_name']}\n"
             f"🎯 Điểm đến: {active_trip['dest_name']}"
         )
         render_voice_and_share_bar(active_speech, active_share, key_suffix=f"active_{active_trip['id']}", theme_mode=theme_mode)
+        _render_trip_detailed_guide(engine, user_id, active_trip, theme_mode, key_prefix="active")
 
         with st.container(border=True):
-            c1, c2 = st.columns(2)
-            with c1:
-                has_planned_fare = active_trip["planned_fare_vnd"] is not None
-                has_fare = st.checkbox(
-                    "Ghi tiền thực trả",
-                    value=has_planned_fare,
-                    key=f"active_has_fare_{active_trip['id']}",
+            with st.expander("📝 Ghi thêm tiền vé, phút chờ hoặc ghi chú (không bắt buộc)", expanded=False):
+                c1, c2 = st.columns(2)
+                with c1:
+                    has_planned_fare = active_trip["planned_fare_vnd"] is not None
+                    has_fare = st.checkbox(
+                        "Ghi tiền thực trả",
+                        value=has_planned_fare,
+                        key=f"active_has_fare_{active_trip['id']}",
+                    )
+                    fare_input = st.number_input(
+                        "Tiền thực trả (VNĐ, 0 = vé 0 đồng)",
+                        min_value=0,
+                        step=1000,
+                        value=int(active_trip["planned_fare_vnd"] or 0),
+                        disabled=not has_fare,
+                        key=f"active_fare_{active_trip['id']}",
+                    )
+                with c2:
+                    has_wait = st.checkbox(
+                        "Ghi phút chờ xe",
+                        value=False,
+                        key=f"active_has_wait_{active_trip['id']}",
+                    )
+                    wait_input = st.number_input(
+                        "Phút chờ xe (0 = lên xe ngay)",
+                        min_value=0,
+                        step=1,
+                        value=0,
+                        disabled=not has_wait,
+                        key=f"active_wait_{active_trip['id']}",
+                    )
+                note_input = st.text_input(
+                    "Ghi chú chuyến đi",
+                    value=active_trip.get("notes") or "",
+                    key=f"active_note_{active_trip['id']}",
                 )
-                fare_input = st.number_input(
-                    "Tiền thực trả (VNĐ, 0 = vé 0 đồng)",
-                    min_value=0,
-                    step=1000,
-                    value=int(active_trip["planned_fare_vnd"] or 0),
-                    disabled=not has_fare,
-                    key=f"active_fare_{active_trip['id']}",
+
+            act_done_col, act_cancel_col = st.columns([1.4, 1.0])
+            with act_done_col:
+                done_clicked = st.button(
+                    "✅ Đã đến nơi",
+                    key=f"active_done_btn_{active_trip['id']}",
+                    type="primary",
+                    width="stretch",
                 )
-            with c2:
-                has_wait = st.checkbox(
-                    "Ghi phút chờ xe",
-                    value=False,
-                    key=f"active_has_wait_{active_trip['id']}",
+            with act_cancel_col:
+                cancel_clicked = st.button(
+                    "❌ Hủy chuyến đang đi",
+                    key=f"active_cancel_btn_{active_trip['id']}",
+                    type="secondary",
+                    width="stretch",
                 )
-                wait_input = st.number_input(
-                    "Phút chờ xe (0 = lên xe ngay)",
-                    min_value=0.0,
-                    step=1.0,
-                    value=0.0,
-                    disabled=not has_wait,
-                    key=f"active_wait_{active_trip['id']}",
-                )
-            note_input = st.text_input(
-                "Ghi chú chuyến đi",
-                value=active_trip.get("notes") or "",
-                key=f"active_note_{active_trip['id']}",
-            )
-            done_clicked = st.button(
-                "✅ Đã đến nơi",
-                key=f"active_done_btn_{active_trip['id']}",
-                type="primary",
-                width="stretch",
-            )
+
+            confirm_key = f"confirm_short_done_{active_trip['id']}"
+            if cancel_clicked:
+                cancel_active_trip(engine, user_id, active_trip["id"])
+                st.session_state.pop(confirm_key, None)
+                _reset_planner_after_trip_change()
+                _set_flash("info", f"Đã hủy chuyến đang đi #{active_trip['id']} và đưa lại về mục Dự kiến.")
+                st.rerun()
+
             if done_clicked:
                 fare_val = int(fare_input) if has_fare else None
                 wait_val = float(wait_input) if has_wait else None
-                updated, changed = complete_trip(
-                    engine,
-                    user_id,
-                    active_trip["id"],
-                    actual_fare_vnd=fare_val,
-                    wait_minutes=wait_val,
-                    notes=note_input,
-                )
-                if changed:
-                    _set_flash(
-                        "success",
-                        f"Đã hoàn tất chuyến #{updated['id']}! Thời lượng thực tế: {updated['actual_minutes']:.1f} phút.",
+                if elapsed_min < 2.0 and hasattr(st, "dialog"):
+                    _confirm_short_done_dialog(
+                        engine,
+                        user_id,
+                        active_trip["id"],
+                        fare_val,
+                        wait_val,
+                        note_input,
                     )
+                elif elapsed_min < 2.0:
+                    st.session_state[confirm_key] = True
                 else:
-                    _set_flash("info", "Chuyến đã được chốt trước đó — mốc kết thúc được giữ nguyên.")
-                st.rerun()
+                    updated, changed = complete_trip(
+                        engine,
+                        user_id,
+                        active_trip["id"],
+                        actual_fare_vnd=fare_val,
+                        wait_minutes=wait_val,
+                        notes=note_input,
+                    )
+                    st.session_state.pop(confirm_key, None)
+                    _reset_planner_after_trip_change()
+                    if changed:
+                        _set_flash(
+                            "success",
+                            f"Đã hoàn tất chuyến #{updated['id']}! Thời lượng thực tế: {round(updated['actual_minutes'])} phút.",
+                        )
+                    else:
+                        _set_flash("info", "Chuyến đã được chốt trước đó — mốc kết thúc được giữ nguyên.")
+                    st.rerun()
+
+            if st.session_state.get(confirm_key):
+                st.warning(
+                    "⚠️ Chuyến đi mới bắt đầu chưa tới 2 phút (có thể bạn lỡ tay bấm nhầm). "
+                    "Bạn muốn hủy chuyến đang đi hay vẫn lưu kết quả?"
+                )
+                cf1, cf2 = st.columns(2)
+                with cf1:
+                    if st.button(
+                        "✅ Đúng, vẫn xác nhận đã đến nơi",
+                        key=f"active_force_done_{active_trip['id']}",
+                        type="primary",
+                        width="stretch",
+                    ):
+                        fare_val = int(fare_input) if has_fare else None
+                        wait_val = float(wait_input) if has_wait else None
+                        updated, changed = complete_trip(
+                            engine,
+                            user_id,
+                            active_trip["id"],
+                            actual_fare_vnd=fare_val,
+                            wait_minutes=wait_val,
+                            notes=note_input,
+                        )
+                        st.session_state.pop(confirm_key, None)
+                        _reset_planner_after_trip_change()
+                        if changed:
+                            _set_flash(
+                                "success",
+                                f"Đã hoàn tất chuyến #{updated['id']}! Thời lượng thực tế: {round(updated['actual_minutes'])} phút.",
+                            )
+                        else:
+                            _set_flash("info", "Chuyến đã được chốt trước đó — mốc kết thúc được giữ nguyên.")
+                        st.rerun()
+                with cf2:
+                    if st.button(
+                        "❌ Hủy chuyến đang đi",
+                        key=f"active_confirm_cancel_{active_trip['id']}",
+                        width="stretch",
+                    ):
+                        cancel_active_trip(engine, user_id, active_trip["id"])
+                        st.session_state.pop(confirm_key, None)
+                        _reset_planner_after_trip_change()
+                        _set_flash("info", f"Đã hủy chuyến đang đi #{active_trip['id']} và đưa lại về mục Dự kiến.")
+                        st.rerun()
 
     elif upcoming_trips:
         next_trip = upcoming_trips[0]
@@ -339,7 +650,7 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 <div style="font-size:13px;font-weight:700;color:{c_tok['brandPrimary']};">📌 CHUYẾN DỰ KIẾN SẮP TỚI (#{next_trip['id']}) · {sched_str}</div>
                 <div style="font-size:1.2rem;font-weight:800;margin-top:4px;">{next_trip['route_label']}</div>
                 <div style="font-size:14px;color:{c_tok['textSecondary']};margin-top:4px;">
-                    Dự kiến: <b>{next_trip['planned_minutes'] or 0:.1f} phút</b> ·
+                    Dự kiến: <b>{round(next_trip['planned_minutes'] or 0)} phút</b> ·
                     Vé dự kiến: <b>{format_fare_display(next_trip['planned_fare_vnd'])}</b>
                 </div>
             </div>
@@ -356,6 +667,7 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
             except ValueError as exc:
                 _set_flash("warning", str(exc))
             st.rerun()
+        _render_trip_detailed_guide(engine, user_id, next_trip, theme_mode, key_prefix="upcoming")
         if overdue_trips:
             st.caption(f"⏰ Bạn còn **{len(overdue_trips)}** chuyến dự kiến đã quá hạn — xem ở mục lọc `Đã quá hạn` bên dưới.")
 
@@ -483,9 +795,9 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                         st.write(f"**Bắt đầu:** {_fmt_dt(t['started_at'])}")
                         st.write(f"**Kết thúc:** {_fmt_dt(t['ended_at'])}")
                 with c_info2:
-                    p_min = f"{t['planned_minutes']:.1f} phút" if t["planned_minutes"] is not None else "—"
-                    a_min = f"{t['actual_minutes']:.1f} phút" if t["actual_minutes"] is not None else "—"
-                    w_min = f"{t['wait_minutes']:.1f} phút" if t["wait_minutes"] is not None else "—"
+                    p_min = f"{round(t['planned_minutes'])} phút" if t["planned_minutes"] is not None else "—"
+                    a_min = f"{round(t['actual_minutes'])} phút" if t["actual_minutes"] is not None else "—"
+                    w_min = f"{round(t['wait_minutes'])} phút" if t["wait_minutes"] is not None else "—"
                     st.write(f"**Thời lượng dự kiến:** {p_min}")
                     st.write(f"**Thời lượng thực tế:** {a_min}")
                     st.write(f"**Phút chờ xe:** {w_min}")
@@ -493,13 +805,7 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                     st.write(f"**Tiền thực trả:** **{format_fare_display(t['actual_fare_vnd'])}**")
 
                 if t.get("legs"):
-                    st.caption(
-                        "Các chặng: "
-                        + " → ".join(
-                            f"{l['mode'].upper()}" + (f"({l['route_code']})" if l.get("route_code") else "")
-                            for l in t["legs"]
-                        )
-                    )
+                    st.caption("Các chặng: " + " → ".join(_leg_label_vi(l) for l in t["legs"]))
 
                 # Xem bản đồ hành trình đã lưu (tải theo yêu cầu để nhẹ trang)
                 if st.checkbox("🗺️ Hiển thị bản đồ hành trình", value=False, key=f"show_map_{t['id']}"):
@@ -516,8 +822,8 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                     else:
                         st.caption("Chuyến nhập thủ công chưa có tọa độ trạm để vẽ bản đồ.")
 
-                # Nút hành động nhanh: Bắt đầu / Hoàn tất + Đi lại chuyến này
-                act1, act2 = st.columns(2)
+                # Nút hành động nhanh: Bắt đầu / Hoàn tất / Hủy + Đi lại + Mở form sửa khi cần
+                act1, act2, act3 = st.columns([1.2, 1.2, 0.9])
                 if t["status"] == "planned":
                     with act1:
                         if st.button("▶️ Bắt đầu chuyến", key=f"start_{t['id']}", width="stretch"):
@@ -532,15 +838,10 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                             st.rerun()
                 elif t["status"] == "in_progress":
                     with act1:
-                        if st.button("✅ Đã đến nơi", key=f"done_{t['id']}", type="primary", width="stretch"):
-                            updated, changed = complete_trip(engine, user_id, t["id"])
-                            if changed:
-                                _set_flash(
-                                    "success",
-                                    f"Đã hoàn tất chuyến #{updated['id']} ({updated['actual_minutes']:.1f} phút).",
-                                )
-                            else:
-                                _set_flash("info", "Chuyến đã được chốt trước đó — mốc kết thúc được giữ nguyên.")
+                        if st.button("❌ Hủy chuyến đang đi", key=f"cancel_list_{t['id']}", width="stretch"):
+                            cancel_active_trip(engine, user_id, t["id"])
+                            _reset_planner_after_trip_change()
+                            _set_flash("info", f"Đã hủy chuyến đang đi #{t['id']} và đưa lại về Dự kiến.")
                             st.rerun()
                 with act2:
                     if st.button("🔁 Đi lại chuyến này", key=f"replay_{t['id']}", width="stretch"):
@@ -550,99 +851,115 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                             f"Đã tạo chuyến dự kiến #{cloned['id']} ({cloned['route_label']}) — bấm Bắt đầu ngay ở đầu trang!",
                         )
                         st.rerun()
-
-                # Form chỉnh sửa (khóa nhập tiền thực trả / phút chờ thực tế khi chuyến chưa thực hiện)
-                is_planned = t["status"] == "planned"
-                with st.form(f"edit_trip_{t['id']}"):
-                    if is_planned:
-                        st.caption("ℹ️ Chuyến dự kiến chưa thực hiện — chỉ ghi tiền thực trả và thời lượng sau khi bắt đầu/hoàn tất.")
-                    e1, e2 = st.columns(2)
-                    with e1:
-                        fare_mode = st.radio(
-                            "Trạng thái tiền vé thực trả",
-                            options=["recorded", "unset"],
-                            index=0 if (not is_planned and t["actual_fare_vnd"] is not None) else 1,
-                            format_func=lambda x: "Đã ghi tiền (gồm 0 đ)" if x == "recorded" else "Chưa ghi tiền",
-                            horizontal=True,
-                            disabled=is_planned,
-                            key=f"fmode_{t['id']}",
-                        )
-                        new_fare = st.number_input(
-                            "Tiền thực trả (VNĐ)",
-                            min_value=0,
-                            step=1000,
-                            value=int(t["actual_fare_vnd"] or 0),
-                            disabled=is_planned,
-                            key=f"fare_{t['id']}",
-                        )
-                    with e2:
-                        wait_mode = st.radio(
-                            "Trạng thái phút chờ xe",
-                            options=["recorded", "unset"],
-                            index=0 if (not is_planned and t["wait_minutes"] is not None) else 1,
-                            format_func=lambda x: "Đã ghi (gồm 0p)" if x == "recorded" else "Chưa ghi",
-                            horizontal=True,
-                            disabled=is_planned,
-                            key=f"wmode_{t['id']}",
-                        )
-                        new_wait = st.number_input(
-                            "Phút chờ xe",
-                            min_value=0.0,
-                            step=1.0,
-                            value=float(t["wait_minutes"] or 0.0),
-                            disabled=is_planned,
-                            key=f"wait_{t['id']}",
-                        )
-                        new_actual = st.number_input(
-                            "Thời lượng thực tế (phút)",
-                            min_value=0.0,
-                            step=1.0,
-                            value=float(t["actual_minutes"] or 0.0),
-                            disabled=(t["status"] != "completed"),
-                            key=f"amin_{t['id']}",
-                        )
-                    new_note = st.text_input("Ghi chú", value=t.get("notes") or "", key=f"note_{t['id']}")
-                    confirm_del = st.checkbox(
-                        "Xác nhận xóa chuyến đi này",
-                        value=False,
-                        key=f"confirm_del_{t['id']}",
-                    )
-                    s_col, d_col = st.columns(2)
-                    with s_col:
-                        save_btn = st.form_submit_button("💾 Cập nhật", width="stretch")
-                    with d_col:
-                        del_btn = st.form_submit_button("🗑️ Xóa chuyến", width="stretch")
-
-                    if save_btn:
-                        try:
-                            if is_planned:
-                                update_trip(engine, user_id, t["id"], notes=new_note)
-                            else:
-                                update_trip(
-                                    engine,
-                                    user_id,
-                                    t["id"],
-                                    actual_fare_vnd=int(new_fare) if fare_mode == "recorded" else None,
-                                    wait_minutes=float(new_wait) if wait_mode == "recorded" else None,
-                                    actual_minutes=float(new_actual) if t["status"] == "completed" else t["actual_minutes"],
-                                    notes=new_note,
-                                )
-                            _set_flash("success", f"Đã cập nhật chuyến #{t['id']}.")
-                        except ValueError as exc:
-                            _set_flash("warning", str(exc))
+                edit_toggle_key = f"editing_trip_{t['id']}"
+                with act3:
+                    is_editing = bool(st.session_state.get(edit_toggle_key, False))
+                    if st.button(
+                        "✖️ Đóng sửa" if is_editing else "✏️ Sửa / Xóa",
+                        key=f"toggle_edit_{t['id']}",
+                        width="stretch",
+                    ):
+                        st.session_state[edit_toggle_key] = not is_editing
                         st.rerun()
-                    if del_btn:
-                        if not confirm_del:
-                            st.warning("Hãy tick 'Xác nhận xóa chuyến đi này' trước khi bấm Xóa.")
+
+                # Chỉ dựng form sửa/xóa khi người dùng chủ động bấm '✏️ Sửa / Xóa'
+                is_planned = t["status"] == "planned"
+                if st.session_state.get(edit_toggle_key):
+                    with st.form(f"edit_trip_{t['id']}"):
+                        if is_planned:
+                            st.caption("Chuyến dự kiến chưa thực hiện — chỉ sửa ghi chú hoặc xóa nếu không đi nữa.")
+                            fare_mode, new_fare, wait_mode, new_wait, new_actual = "unset", 0, "unset", 0.0, 0.0
                         else:
-                            delete_trip(engine, user_id, t["id"])
-                            _set_flash("warning", f"Đã xóa chuyến #{t['id']} cùng các chặng liên quan.")
+                            e1, e2 = st.columns(2)
+                            with e1:
+                                fare_mode = st.radio(
+                                    "Trạng thái tiền vé thực trả",
+                                    options=["recorded", "unset"],
+                                    index=0 if t["actual_fare_vnd"] is not None else 1,
+                                    format_func=lambda x: "Đã ghi tiền (gồm 0 đ)" if x == "recorded" else "Chưa ghi tiền",
+                                    horizontal=True,
+                                    key=f"fmode_{t['id']}",
+                                )
+                                new_fare = st.number_input(
+                                    "Tiền thực trả (VNĐ)",
+                                    min_value=0,
+                                    step=1000,
+                                    value=int(t["actual_fare_vnd"] or 0),
+                                    key=f"fare_{t['id']}",
+                                )
+                            with e2:
+                                wait_mode = st.radio(
+                                    "Trạng thái phút chờ xe",
+                                    options=["recorded", "unset"],
+                                    index=0 if t["wait_minutes"] is not None else 1,
+                                    format_func=lambda x: "Đã ghi (gồm 0 phút)" if x == "recorded" else "Chưa ghi",
+                                    horizontal=True,
+                                    key=f"wmode_{t['id']}",
+                                )
+                                new_wait = st.number_input(
+                                    "Phút chờ xe",
+                                    min_value=0,
+                                    step=1,
+                                    value=round(float(t["wait_minutes"] or 0)),
+                                    key=f"wait_{t['id']}",
+                                )
+                                new_actual = st.number_input(
+                                    "Thời lượng thực tế (phút)",
+                                    min_value=0,
+                                    step=1,
+                                    value=round(float(t["actual_minutes"] or 0)),
+                                    disabled=(t["status"] != "completed"),
+                                    key=f"amin_{t['id']}",
+                                )
+                        new_note = st.text_input("Ghi chú", value=t.get("notes") or "", key=f"note_{t['id']}")
+                        confirm_del = st.checkbox(
+                            "Xác nhận xóa chuyến đi này",
+                            value=False,
+                            key=f"confirm_del_{t['id']}",
+                        )
+                        s_col, d_col = st.columns(2)
+                        with s_col:
+                            save_btn = st.form_submit_button("💾 Cập nhật", width="stretch")
+                        with d_col:
+                            del_btn = st.form_submit_button("🗑️ Xóa chuyến", width="stretch")
+
+                        if save_btn:
+                            try:
+                                if is_planned:
+                                    update_trip(engine, user_id, t["id"], notes=new_note)
+                                else:
+                                    update_trip(
+                                        engine,
+                                        user_id,
+                                        t["id"],
+                                        actual_fare_vnd=int(new_fare) if fare_mode == "recorded" else None,
+                                        wait_minutes=float(new_wait) if wait_mode == "recorded" else None,
+                                        actual_minutes=float(new_actual) if t["status"] == "completed" else t["actual_minutes"],
+                                        notes=new_note,
+                                    )
+                                st.session_state[edit_toggle_key] = False
+                                _set_flash("success", f"Đã cập nhật chuyến #{t['id']}.")
+                            except ValueError as exc:
+                                _set_flash("warning", str(exc))
                             st.rerun()
+                        if del_btn:
+                            if not confirm_del:
+                                show_action_popup_now(
+                                    "warning",
+                                    "Hãy tick 'Xác nhận xóa chuyến đi này' trước khi bấm Xóa.",
+                                    title="⚠️ Chưa xác nhận xóa",
+                                )
+                            else:
+                                delete_trip(engine, user_id, t["id"])
+                                st.session_state.pop(edit_toggle_key, None)
+                                _reset_planner_after_trip_change()
+                                _set_flash("warning", f"Đã xóa chuyến #{t['id']} cùng các chặng liên quan.")
+                                st.rerun()
 
     with tab_manual:
         st.markdown("#### Ghi nhận chuyến đi thủ công")
         stops_list = list_routable_stops(engine)
-        stop_opts = {"(Nhập tên tự do)": None}
+        stop_opts = {"(Tự nhập tên địa điểm)": None}
         for s in stops_list:
             stop_opts[f"{s['stop_name']} ({s['stop_code']})"] = s
 
@@ -659,22 +976,26 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
             key="manual_status_radio",
         )
         with st.form("manual_trip_form", clear_on_submit=True):
-            label = st.text_input("Tên hành trình", value="Nhà → Trường")
+            label = st.text_input(
+                "Tên hành trình (không bắt buộc)",
+                value="",
+                placeholder="Ví dụ: Đi chợ Bến Thành, Khám bệnh... (để trống sẽ tự đặt)",
+            )
             c1, c2 = st.columns(2)
             with c1:
                 pick_origin = searchable_select(
-                    "Chọn điểm đi (tuỳ chọn)",
+                    "Chọn trạm đi (hoặc tự nhập bên dưới)",
                     list(stop_opts.keys()),
                     key=f"manual_origin_{manual_form_gen}",
                 )
-                origin_free = st.text_input("Hoặc nhập điểm đi tự do", placeholder="vd: KTX Khu A")
+                origin_free = st.text_input("Tên nơi đi", placeholder="Ví dụ: Nhà, Bệnh viện Chợ Rẫy...")
             with c2:
                 pick_dest = searchable_select(
-                    "Chọn điểm đến (tuỳ chọn)",
+                    "Chọn trạm đến (hoặc tự nhập bên dưới)",
                     list(stop_opts.keys()),
                     key=f"manual_dest_{manual_form_gen}",
                 )
-                dest_free = st.text_input("Hoặc nhập điểm đến tự do", placeholder="vd: Đại học Sư phạm")
+                dest_free = st.text_input("Tên nơi đến", placeholder="Ví dụ: Chợ Bến Thành, Công viên...")
 
             c3, c4 = st.columns(2)
             with c3:
@@ -684,28 +1005,28 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 )
                 start_t = st.time_input(
                     "Giờ bắt đầu" if manual_status == "completed" else "Giờ dự kiến đến / đi",
-                    value=time(6, 55),
+                    value=time(7, 30),
                 )
             with c4:
                 if manual_status == "completed":
-                    actual_min = st.number_input("Thời lượng thực tế (phút)", min_value=1.0, value=34.0, step=1.0)
+                    actual_min = st.number_input("Thời lượng thực tế (phút)", min_value=1, value=30, step=1)
                     manual_wait_mode = st.radio(
                         "Trạng thái phút chờ",
                         ["recorded", "unset"],
                         format_func=lambda x: "Ghi phút chờ (0 = lên ngay)" if x == "recorded" else "Chưa ghi chờ",
                         horizontal=True,
                     )
-                    wait_min = st.number_input("Số phút chờ xe", min_value=0.0, value=5.0, step=1.0)
+                    wait_min = st.number_input("Số phút chờ xe", min_value=0, value=0, step=1)
                 else:
-                    actual_min = 0.0
+                    actual_min = 0
                     manual_wait_mode = "unset"
-                    wait_min = 0.0
+                    wait_min = 0
                     st.info("Chuyến dự kiến sẽ hiện nút **Bắt đầu chuyến ngay** ở đầu trang.")
 
             c5, c6 = st.columns(2)
             with c5:
-                primary_route = st.text_input("Mã tuyến chính (vd: 153_DI, M1, 154)", value="153_DI")
-                planned_min = st.number_input("Thời lượng dự kiến (phút, 0 nếu không rõ)", min_value=0.0, value=33.5, step=0.5)
+                primary_route = st.text_input("Mã tuyến xe (không bắt buộc)", value="", placeholder="Ví dụ: 153, M1, 01")
+                planned_min = st.number_input("Thời lượng dự kiến (phút, 0 nếu không rõ)", min_value=0, value=0, step=1)
             with c6:
                 fare_title = "Tiền vé thực trả" if manual_status == "completed" else "Tiền vé dự kiến"
                 manual_fare_mode = st.radio(
@@ -714,9 +1035,9 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                     format_func=lambda x: "Nhập số tiền (0 đ = miễn phí)" if x == "recorded" else "Chưa ghi tiền (để trống)",
                     horizontal=True,
                 )
-                manual_fare = st.number_input("Số tiền (VNĐ)", min_value=0, value=11000, step=1000)
+                manual_fare = st.number_input("Số tiền (VNĐ)", min_value=0, value=0, step=1000)
 
-            notes = st.text_area("Ghi chú", placeholder="vd: Trời mưa nhẹ, chờ xe 153 hơi lâu...")
+            notes = st.text_area("Ghi chú", placeholder="Ví dụ: Trời mưa nhẹ, đi cùng người thân...")
             submitted = st.form_submit_button("💾 Lưu chuyến thủ công", type="primary", width="stretch")
 
             if submitted:
@@ -726,6 +1047,7 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 d_code = d_obj["stop_code"] if d_obj else None
                 o_name = (o_obj["stop_name"] if o_obj else origin_free.strip()) or "Điểm đi"
                 d_name = (d_obj["stop_name"] if d_obj else dest_free.strip()) or "Điểm đến"
+                final_label = label.strip() or f"{o_name} → {d_name}"
 
                 s_dt = datetime.combine(trip_date, start_t, tzinfo=DEFAULT_TZ)
                 day_type = "weekend" if s_dt.weekday() >= 5 else "weekday"
@@ -733,7 +1055,7 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 common_kwargs: dict[str, Any] = {
                     "engine": engine,
                     "user_id": user_id,
-                    "route_label": label,
+                    "route_label": final_label,
                     "origin_name": o_name,
                     "dest_name": d_name,
                     "primary_route_code": primary_route.strip().upper() or None,
@@ -778,15 +1100,28 @@ def render_my_trips_page(engine: Engine, current_user: dict[str, Any]) -> None:
         if not saved_list:
             st.info("Chưa có hành trình quen thuộc nào. Bạn có thể lưu ngay từ trang Lập hành trình.")
         for sr in saved_list:
-            c_left, c_right = st.columns([4, 1])
+            pay_vi = "Không tiền mặt" if sr["payment_method"] == "cashless" else "Tiền mặt"
+            addr_meta = parse_saved_route_addr_meta(sr.get("notes"))
+            o_disp = addr_meta["start"] if addr_meta else sr["origin_name"]
+            d_disp = addr_meta["end"] if addr_meta else sr["dest_name"]
+            c_left, c_go, c_right = st.columns([3.2, 1.3, 0.7], vertical_alignment="center")
             with c_left:
                 st.markdown(
                     f"**⭐ {sr['label']}**  \n"
-                    f"{sr['origin_name']} → {sr['dest_name']}  \n"
-                    f"Giờ mặc định: `{sr['default_arrival_time'] or '—'}` · Thanh toán: `{sr['payment_method']}`"
+                    f"{o_disp} → {d_disp}  \n"
+                    f"Giờ mặc định: {sr['default_arrival_time'] or '—'} · Thanh toán: {pay_vi}"
+                )
+            with c_go:
+                st.button(
+                    "🔍 Tìm đường ngay",
+                    key=f"use_sr_{sr['id']}",
+                    type="primary",
+                    on_click=_use_saved_route_in_planner,
+                    args=(sr,),
+                    width="stretch",
                 )
             with c_right:
-                if st.button("🗑️", key=f"del_sr_{sr['id']}", help="Xóa hành trình quen thuộc"):
+                if st.button("🗑️", key=f"del_sr_{sr['id']}", help="Xóa hành trình quen thuộc", width="stretch"):
                     delete_saved_route(engine, user_id, sr["id"])
                     _set_flash("warning", f"Đã xóa hành trình quen thuộc '{sr['label']}'.")
                     st.rerun()
