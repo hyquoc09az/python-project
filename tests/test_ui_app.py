@@ -16,7 +16,7 @@ from streamlit.testing.v1 import AppTest
 from scripts.setup_demo import seed_demo_data
 from src.db import DEFAULT_TZ, get_engine
 from src.services.auth import authenticate_user, create_session_token
-from src.services.trip_manager import list_trips
+from src.services.trip_manager import list_saved_routes, list_trips
 from src.services.user_places import list_favorite_places, list_search_history
 from src.ui.page_my_trips import _build_trip_map_option
 from src.ui.page_planner import _default_target_date
@@ -58,7 +58,7 @@ class AppUITests(unittest.TestCase):
         self.assertEqual(len(at.exception), 0, at.exception)
         at.text_input[0].set_value(username)
         at.text_input[1].set_value(password)
-        at.button[0].click().run()
+        next(b for b in at.button if b.label == "Đăng nhập").click().run()
         self.assertEqual(len(at.exception), 0, at.exception)
         return at
 
@@ -75,7 +75,7 @@ class AppUITests(unittest.TestCase):
         # Đăng nhập lại bằng tài khoản hoang trên cùng phiên
         at.text_input[0].set_value("hoang")
         at.text_input[1].set_value("hoang123")
-        at.button[0].click().run()
+        next(b for b in at.button if b.label == "Đăng nhập").click().run()
         self.assertEqual(len(at.exception), 0, at.exception)
         self.assertTrue(any("hoang" in c.value for c in at.caption))
 
@@ -300,6 +300,11 @@ class AppUITests(unittest.TestCase):
         done_btn = [b for b in at.button if b.label == "✅ Đã đến nơi"][0]
         done_btn.click().run()
         self.assertEqual(len(at.exception), 0, at.exception)
+        # Chuyến dưới 2 phút phải hỏi xác nhận trước khi chốt
+        self.assertTrue(any("chưa tới 2 phút" in w.value for w in at.warning))
+        force_btn = next(b for b in at.button if b.label == "✅ Đúng, vẫn xác nhận đã đến nơi")
+        force_btn.click().run()
+        self.assertEqual(len(at.exception), 0, at.exception)
         hoang = authenticate_user(self.engine, "hoang", "hoang123")
         assert hoang is not None
         completed = list_trips(self.engine, hoang["id"], status="completed", limit=1)[0]
@@ -433,6 +438,111 @@ class AppUITests(unittest.TestCase):
         city_html = city_map().get_root().render()
         self.assertNotIn("markercluster", city_html.lower())
         self.assertIn("Metro số 1", city_html)
+
+    def test_ui_senior_ux_nav_easy_view_cancel_and_stats_default(self) -> None:
+        at = self._login("huy", "huy123")
+        # 1. Thông báo chào mừng sau đăng nhập vẫn còn qua rerun + thanh điều hướng phẳng 4 mục trên đỉnh trang
+        self.assertTrue(any("Xin chào" in s.value for s in at.success))
+        self.assertTrue(any(b.label == "✓ 🧭 Tìm đường" for b in at.button))
+        for expected_nav in ("🚌 Chuyến của tôi", "📊 Thống kê", "🔎 Tra cứu tuyến"):
+            self.assertTrue(any(b.label == expected_nav for b in at.button))
+
+        # 2. Nút bật nhanh 'Aa Chữ to & Rõ' ngay trên header
+        easy_btn = next(b for b in at.button if b.label == "Aa Chữ to & Rõ")
+        easy_btn.click().run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertEqual(at.session_state["ui_theme_mode"], "easyViewHighContrast")
+        self.assertTrue(any(b.label == "✓ Đang bật Chữ to" for b in at.button))
+
+        # 3. Chuyển sang Thống kê qua thanh điều hướng phẳng (mặc định lọc nhật ký thực tế)
+        next(b for b in at.button if b.label == "📊 Thống kê").click().run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertEqual(at.session_state["nav_page"], "dashboard")
+        self.assertEqual(at.session_state["dash_source_filter"], "real")
+
+        # 4. Chuyển sang Chuyến của tôi qua thanh điều hướng phẳng
+        next(b for b in at.button if b.label == "🚌 Chuyến của tôi").click().run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertEqual(at.session_state["nav_page"], "my_trips")
+        # Form sửa/xóa không dựng sẵn khi chưa bấm '✏️ Sửa / Xóa'
+        self.assertFalse(any(c.label == "Xác nhận xóa chuyến đi này" for c in at.checkbox))
+
+        # Kiểm tra nút '❌ Hủy chuyến đang đi' trả chuyến về planned
+        start_btns = [b for b in at.button if b.label == "▶️ Bắt đầu chuyến ngay"]
+        if start_btns:
+            start_btns[0].click().run()
+            self.assertFalse(at.exception, at.exception)
+            cancel_btn = next(b for b in at.button if b.label == "❌ Hủy chuyến đang đi")
+            cancel_btn.click().run()
+            self.assertFalse(at.exception, at.exception)
+            self.assertTrue(any("Đã hủy chuyến đang đi" in i.value for i in at.info))
+
+        # 5. Bấm '🔍 Tìm đường ngay' từ Hành trình đã lưu -> mở Tìm đường với tuyến đã lưu
+        use_sr_btns = [b for b in at.button if b.label == "🔍 Tìm đường ngay"]
+        if use_sr_btns:
+            use_sr_btns[0].click().run()
+            self.assertFalse(at.exception, at.exception)
+            self.assertEqual(at.session_state["nav_page"], "planner")
+
+    @patch("src.ui.page_planner.now_vn", return_value=datetime(2026, 12, 14, 8, 30, tzinfo=DEFAULT_TZ))
+    def test_ui_address_save_favorite_route_and_popup_notifications(self, _now) -> None:
+        at = self._login("hoang", "hoang123")
+        hoang = authenticate_user(self.engine, "hoang", "hoang123")
+        assert hoang is not None
+
+        self._submit_address(at, "10.7603, 106.6823", "10.7706, 106.69738", online=False, seq=21)
+        self.assertFalse(at.exception, at.exception)
+
+        confirm_btn = next(b for b in at.button if b.label == "Xác nhận lưu")
+        count_before = len(list_saved_routes(self.engine, hoang["id"]))
+        confirm_btn.click().run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertEqual(len(list_saved_routes(self.engine, hoang["id"])), count_before + 1)
+        self.assertTrue(
+            any("Đã lưu hành trình quen thuộc" in s.value for s in at.success)
+            or any("thành công" in t.value for t in at.toast)
+        )
+
+        # Lưu lại đúng hành trình đó -> không tạo trùng, hiện pop-up 'đã được lưu'
+        confirm_btn = next(b for b in at.button if b.label == "Xác nhận lưu")
+        confirm_btn.click().run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertEqual(len(list_saved_routes(self.engine, hoang["id"])), count_before + 1)
+        self.assertTrue(
+            any("đã được lưu" in i.value for i in at.info)
+            or any("đã lưu trước đó" in t.value for t in at.toast)
+        )
+
+    @patch("src.ui.page_planner.now_vn", return_value=datetime(2026, 12, 14, 8, 30, tzinfo=DEFAULT_TZ))
+    def test_ui_popup_nav_to_my_trips_and_reset_planner_after_cancel_or_complete(self, _now) -> None:
+        at = self._login("hoang", "hoang123")
+        self._submit_address(at, "10.7603, 106.6823", "10.7706, 106.69738", online=False, seq=31)
+        self.assertFalse(at.exception, at.exception)
+
+        next(b for b in at.button if "Lưu chuyến dự kiến" in b.label).click().run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertIn("addr_save_planned_trip_saved_id", at.session_state)
+
+        # Bấm nút '🚌 Mở Chuyến của tôi' ngay trên pop-up -> phải chuyển sang trang Chuyến của tôi
+        popup_nav = next(b for b in at.button if b.label == "🚌 Mở Chuyến của tôi")
+        popup_nav.click().run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertEqual(at.session_state["nav_page"], "my_trips")
+        self.assertTrue(any("Chuyến của tôi" in s.value for s in at.subheader))
+
+        # Bắt đầu rồi kiểm tra hướng dẫn chi tiết từng chặng có sẵn ngay tại Chuyến của tôi
+        next(b for b in at.button if b.label == "▶️ Bắt đầu chuyến ngay").click().run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertTrue(any("Hướng dẫn từng bước" in c.value for c in at.caption))
+        self.assertTrue(any("Chặng 1:" in m.value for m in at.markdown))
+        next(b for b in at.button if b.label == "❌ Hủy chuyến đang đi").click().run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertNotIn("addr_save_planned_trip_saved_id", at.session_state)
+        self.assertNotIn("address_query", at.session_state)
+
+        at.sidebar.radio[0].set_value("planner").run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertFalse(any("Mở Chuyến của tôi để bấm Bắt đầu" in b.label for b in at.button))
 
 
 if __name__ == "__main__":

@@ -10,10 +10,11 @@ from streamlit_folium import st_folium
 
 from src.services.dashboard_stats import load_user_trips_df
 from src.services.ml_predictor import predict_trip_duration
-from src.services.walking import distance, navigation_url
+from src.services.walking import describe_point, distance, navigation_url
 from src.ui.map_view import build_route_map
 from src.ui.theme import (
     get_theme_mode,
+    render_action_popup_if_needed,
     render_voice_and_share_bar,
     transit_badge_html,
     transit_style,
@@ -44,11 +45,15 @@ def render_ml_coaching_card(
 
     dep_str = advice["recommended_departure_str"]
     arr_str = target_dt.strftime("%H:%M")
-    chosen_min = advice["chosen_minutes"]
-    mode_tag = "🎓 Chế độ Đi thi (dự phòng cao · P90)" if advice["travel_mode"] == "exam" else "🧭 Chế độ Ngày thường (Trung vị)"
+    chosen_min = round(float(advice["chosen_minutes"]))
+    mode_tag = (
+        "⏰ Chế độ Đi sớm cho chắc (dự phòng thêm)"
+        if advice["travel_mode"] == "exam"
+        else "🧭 Chế độ Ngày thường"
+    )
 
     bullets = [
-        f"Cần có mặt lúc <b>{arr_str}</b> · Thời lượng tính toán: <b>{chosen_min:.0f} phút</b> ({escape(advice['metric_name'])})."
+        f"Cần có mặt lúc <b>{arr_str}</b> · Thời lượng dự tính: <b>{chosen_min} phút</b>."
     ]
     if ml_info["recent_total"] > 0:
         bullets.append(
@@ -56,13 +61,22 @@ def render_ml_coaching_card(
             f"có <b>{ml_info['recent_late_count']}</b> lần đến trễ."
         )
     if advice["travel_mode"] == "exam" and advice.get("buffer_minutes", 0) > 0:
-        bullets.append(f"Đã cộng thêm <b>+{advice['buffer_minutes']:.0f} phút</b> dự phòng so với ngày thường.")
+        bullets.append(f"Đã cộng thêm <b>+{round(float(advice['buffer_minutes']))} phút</b> dự phòng so với ngày thường.")
+    tech_notes = [f"Phương pháp tính giờ: {escape(advice['metric_name'])}"]
     if ml_info["ready"] and ml_info["predicted_minutes"] is not None:
         bullets.append(
-            f"🤖 Hồi quy <b>Ridge (scikit-learn)</b> dự đoán chuyến này khoảng <b>{ml_info['predicted_minutes']:.1f} phút</b> "
-            f"(học từ {ml_info['sample_count']} chuyến hoàn tất)."
+            f"✨ Gợi ý thông minh dự đoán chuyến này khoảng <b>{round(float(ml_info['predicted_minutes']))} phút</b> "
+            f"(học từ {ml_info['sample_count']} chuyến trước)."
+        )
+        tech_notes.append(
+            f"Mô hình Hồi quy Ridge (scikit-learn): {ml_info['predicted_minutes']:.1f} phút ({ml_info['sample_count']} mẫu)."
         )
 
+    tech_html = (
+        "<details style='margin-top:6px;font-size:12.5px;opacity:0.8'>"
+        "<summary style='cursor:pointer;font-weight:600'>Thông tin kỹ thuật</summary>"
+        f"<div style='margin-top:3px'>{' · '.join(tech_notes)}</div></details>"
+    )
     items_html = "".join(f"<div style='font-size:14px;margin-top:5px;line-height:1.48'>• {b}</div>" for b in bullets)
     exam_cls = " is-exam" if advice["travel_mode"] == "exam" else ""
     st.markdown(
@@ -73,6 +87,7 @@ def render_ml_coaching_card(
                 Nên xuất phát lúc <span class="sg-coach-time">{dep_str}</span> để kịp đến trước {arr_str}
             </div>
             {items_html}
+            {tech_html}
         </div>
         """,
         unsafe_allow_html=True,
@@ -152,7 +167,7 @@ def _build_next_step_and_speech(legs: list[dict], begin, end_label: str, total_m
 
 
 def render_map_pin_bar(map_state: dict | None, key_prefix: str, on_pick_location) -> None:
-    """Thanh tác vụ gọn một hàng dưới bản đồ để đặt tọa độ vừa chấm làm Điểm đi hoặc Điểm đến."""
+    """Thanh tác vụ gọn một hàng dưới bản đồ để đặt vị trí vừa chấm làm Điểm đi hoặc Điểm đến."""
     if on_pick_location is None:
         return
     pin = (map_state or {}).get("last_clicked")
@@ -160,18 +175,18 @@ def render_map_pin_bar(map_state: dict | None, key_prefix: str, on_pick_location
         return
     lat_f = float(pin["lat"])
     lon_f = float(pin["lng"])
-    location = f"{lat_f:.6f}, {lon_f:.6f}"
-    place_obj = {"label": location, "lat": lat_f, "lon": lon_f}
+    friendly_label = describe_point(lat_f, lon_f)
+    place_obj = {"label": friendly_label, "lat": lat_f, "lon": lon_f}
     with st.container(border=True):
         c_loc, c_start, c_end = st.columns([2.1, 1.35, 1.35], vertical_alignment="center")
         with c_loc:
-            st.markdown(f"📍 **Đã chấm:** `{location}`")
+            st.markdown(f"📍 **Đã chấm:** {friendly_label}")
         with c_start:
             st.button(
                 "Đặt làm điểm đi",
                 key=f"{key_prefix}_pin_start",
                 on_click=on_pick_location,
-                args=("addr_start", location, place_obj),
+                args=("addr_start", friendly_label, place_obj),
                 width="stretch",
             )
         with c_end:
@@ -179,7 +194,7 @@ def render_map_pin_bar(map_state: dict | None, key_prefix: str, on_pick_location
                 "Đặt làm điểm đến",
                 key=f"{key_prefix}_pin_end",
                 on_click=on_pick_location,
-                args=("addr_end", location, place_obj),
+                args=("addr_end", friendly_label, place_obj),
                 width="stretch",
             )
 
@@ -221,7 +236,7 @@ def render_journey(option, stops=None, on_pick_location=None):
     for leg in legs:
         code = leg.get("bus_ref") or leg.get("route_code")
         if leg["mode"] == "walk":
-            lbl = f'Đi bộ {math.ceil(leg["planned_minutes"])}′'
+            lbl = f'Đi bộ {math.ceil(leg["planned_minutes"])} phút'
         elif leg["mode"] == "metro":
             lbl = "Metro 1"
         else:
@@ -282,7 +297,7 @@ def render_journey(option, stops=None, on_pick_location=None):
         if mode == "walk":
             meters = leg.get("meters", round(distance(*leg["coordinates"])))
             title = f"Đi bộ · {meters} m" + (" đường thẳng" if not leg.get("shape") else "")
-            badge_html = transit_badge_html("walk", None, text=f"Đi bộ {math.ceil(leg['planned_minutes'])}p", theme_mode=theme_mode)
+            badge_html = transit_badge_html("walk", None, text=f"Đi bộ {math.ceil(leg['planned_minutes'])} phút", theme_mode=theme_mode)
         elif mode == "metro":
             title = f"Metro số 1 · {len(leg['stop_codes']) - 1} điểm dừng"
             badge_html = transit_badge_html("metro", "M1", text="Metro 1", theme_mode=theme_mode)
@@ -347,6 +362,15 @@ def render_journey(option, stops=None, on_pick_location=None):
 
     if transit:
         st.caption(
-            "Minh bạch dữ liệu: tuyến có biểu đồ giờ hiển thị mốc từ `departures.csv`, "
-            "tuyến còn lại ước tính theo khung hoạt động (chưa có cảm biến GPS xe buýt thời gian thực)."
+            "Lưu ý: Tuyến có lịch chạy cố định hiển thị giờ theo biểu đồ bến; tuyến còn lại ước tính theo khung giờ hoạt động."
         )
+        with st.expander("ℹ️ Thông tin kỹ thuật & nguồn dữ liệu", expanded=False):
+            st.caption(
+                "Biểu đồ giờ xuất bến lấy từ `departures.csv`; thời gian các tuyến còn lại ước tính theo khung hoạt động "
+                "(chưa kết nối GPS xe buýt trực tiếp)."
+            )
+
+
+def show_saved_route_popup_if_needed() -> None:
+    """Hiển thị pop-up thông báo đang chờ (giữ tương thích lời gọi cũ)."""
+    render_action_popup_if_needed()

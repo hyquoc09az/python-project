@@ -26,6 +26,7 @@ from src.services.service_hours import (
     route_fare_vnd,
 )
 from src.services.trip_manager import (
+    cancel_active_trip,
     clone_trip_as_planned,
     complete_trip,
     create_manual_trip,
@@ -55,7 +56,7 @@ from src.services.user_places import (
     record_search_history,
     save_favorite_place,
 )
-from src.services.walking import distance, places
+from src.services.walking import describe_point, distance, places
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -598,6 +599,35 @@ class ReviewFixesAndUpgradesTests(unittest.TestCase):
         parts = tok.split(".")
         self.assertIsNone(verify_session_token(self.engine, f"{int(parts[0]) + 1}.{parts[1]}.{parts[2]}", now_ts=t0 + 10))
         self.assertIsNone(verify_session_token(self.engine, f"{parts[0]}.{parts[1]}.deadbeef", now_ts=t0 + 10))
+
+    def test_offline_places_metro_landmarks_word_boundary_and_cancel_active_trip(self) -> None:
+        # 14 ga Metro 1 và địa danh phổ biến phải tìm được khi offline
+        res_bt, _ = places("Bến Thành", online=False)
+        self.assertTrue(any("Ga Metro Bến Thành" in lbl for lbl, _ in res_bt))
+        res_cho, _ = places("Chợ Bến Thành", online=False)
+        self.assertTrue(any("Chợ Bến Thành" in lbl for lbl, _ in res_cho))
+
+        # 'An Phú' không được khớp nhầm sang 'Tân Phú' ở vị trí đầu
+        res_ap, _ = places("An Phú", online=False)
+        self.assertTrue(res_ap)
+        self.assertIn("An Phú", res_ap[0][0])
+        self.assertNotIn("Tân Phú", res_ap[0][0])
+
+        # describe_point trả về mô tả dễ hiểu thay vì tọa độ thô
+        desc = describe_point(10.7706, 106.69738)
+        self.assertIn("Bến Thành", desc)
+
+        # Hủy chuyến đang đi trả về trạng thái planned sạch
+        u = create_user(self.engine, "u_cancel", "Cancel User", "pass1234")
+        planned = create_manual_trip(
+            self.engine, u["id"], route_label="A → B", origin_name="A", dest_name="B", status="planned"
+        )
+        started, _ = start_trip(self.engine, u["id"], planned["id"])
+        self.assertEqual(started["status"], "in_progress")
+        reverted = cancel_active_trip(self.engine, u["id"], planned["id"])
+        self.assertEqual(reverted["status"], "planned")
+        self.assertIsNone(reverted["started_at"])
+        self.assertIsNone(reverted["actual_minutes"])
 
 
 if __name__ == "__main__":

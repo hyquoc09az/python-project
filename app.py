@@ -15,6 +15,8 @@ from src.ui.page_my_trips import render_my_trips_page
 from src.ui.page_planner import render_planner_page
 from src.ui.theme import (
     get_theme_mode,
+    push_action_popup,
+    render_action_popup_if_needed,
     render_theme_css,
     render_theme_switcher,
     wayfinding_strip_html,
@@ -53,6 +55,15 @@ def _set_nav_page(target: str) -> None:
         st.session_state["nav_page"] = target
 
 
+def _toggle_easy_view() -> None:
+    current = get_theme_mode()
+    if current == "easyViewHighContrast":
+        st.session_state["ui_theme_mode"] = st.session_state.get("_prev_theme_mode", "daylightStandard")
+    else:
+        st.session_state["_prev_theme_mode"] = current
+        st.session_state["ui_theme_mode"] = "easyViewHighContrast"
+
+
 def main() -> None:
     engine = _bootstrap_engine()
     active_mode = get_theme_mode()
@@ -74,11 +85,15 @@ def main() -> None:
     else:
         page = "planner"
 
+    is_easy = active_mode == "easyViewHighContrast"
+
     # Thanh điều hướng đỉnh trang gọn 2 dải liền khối (thay thế hoàn toàn thanh trống mặc định của Streamlit)
     with st.container(key="sg_top_header", border=True):
         with st.container(key="sg_nav_top"):
             if current_user is not None:
-                brand_col, u_col, mode_col, out_col = st.columns([4.1, 2.3, 2.2, 1.4], vertical_alignment="center")
+                brand_col, u_col, big_col, mode_col, out_col = st.columns(
+                    [3.1, 2.0, 1.7, 2.2, 1.0], vertical_alignment="center"
+                )
                 with brand_col:
                     st.markdown(
                         """
@@ -94,6 +109,15 @@ def main() -> None:
                     )
                 with u_col:
                     st.caption(f"👤 **{current_user['display_name']}** (@{current_user['username']})")
+                with big_col:
+                    st.button(
+                        "✓ Đang bật Chữ to" if is_easy else "Aa Chữ to & Rõ",
+                        key="btn_quick_easy_view",
+                        type="primary" if is_easy else "secondary",
+                        on_click=_toggle_easy_view,
+                        help="Bật hoặc tắt nhanh chế độ chữ to, tương phản cao dễ đọc",
+                        width="stretch",
+                    )
                 with mode_col:
                     render_theme_switcher()
                 with out_col:
@@ -102,9 +126,10 @@ def main() -> None:
                         st.session_state.clear()
                         st.session_state["ui_theme_mode"] = saved_theme
                         st.session_state["auth_logged_out"] = True
+                        push_action_popup("info", "Bạn đã đăng xuất khỏi tài khoản.", title="👋 Đã đăng xuất")
                         st.rerun()
             else:
-                brand_col, mode_col = st.columns([7.4, 2.6], vertical_alignment="center")
+                brand_col, big_col, mode_col = st.columns([5.3, 2.1, 2.6], vertical_alignment="center")
                 with brand_col:
                     st.markdown(
                         """
@@ -117,6 +142,15 @@ def main() -> None:
                         </div>
                         """,
                         unsafe_allow_html=True,
+                    )
+                with big_col:
+                    st.button(
+                        "✓ Đang bật Chữ to" if is_easy else "Aa Chữ to & Rõ",
+                        key="btn_quick_easy_view",
+                        type="primary" if is_easy else "secondary",
+                        on_click=_toggle_easy_view,
+                        help="Bật hoặc tắt nhanh chế độ chữ to, tương phản cao dễ đọc",
+                        width="stretch",
                     )
                 with mode_col:
                     render_theme_switcher()
@@ -137,6 +171,8 @@ def main() -> None:
                             width="stretch",
                         )
 
+    render_action_popup_if_needed()
+
     if current_user is None:
         render_auth_forms(engine)
         return
@@ -148,11 +184,20 @@ def main() -> None:
             wayfinding_strip_html(
                 "🚌",
                 f"Đang di chuyển · Chuyến #{active_trip['id']}: {active_trip['route_label']}",
-                "Mở mục 'Chuyến của tôi' để xem tiến trình chặng và bấm 'Đã đến nơi' khi tới trạm xuống.",
+                "Bấm 'Mở Chuyến của tôi' để xem tiến trình chặng hoặc bấm 'Đã đến nơi' khi tới trạm xuống.",
                 active_mode,
             ),
             unsafe_allow_html=True,
         )
+        if page != "my_trips":
+            st.button(
+                "🚌 Mở Chuyến của tôi ngay",
+                key="banner_open_my_trips",
+                type="primary",
+                on_click=_set_nav_page,
+                args=("my_trips",),
+                width="stretch",
+            )
 
     if page == "planner":
         render_planner_page(engine, current_user)

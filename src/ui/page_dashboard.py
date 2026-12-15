@@ -22,6 +22,10 @@ from src.ui.explain_chart import build_departure_explanation_figure
 from src.ui.theme import get_theme_mode, get_tokens, plotly_theme_layout
 
 
+def _enable_demo_stats_view() -> None:
+    st.session_state["dash_source_filter"] = "all"
+
+
 def _card_header_html(title: str, subtitle: str = "", pill: str = "", pill_variant: str = "") -> str:
     pill_cls = f"sg-dash-pill {pill_variant}".strip()
     pill_html = f'<span class="{pill_cls}">{escape(pill)}</span>' if pill else ""
@@ -55,7 +59,7 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
     route_options = ["all"] + list_user_route_codes(df_all)
     label_options = ["all"] + sorted(df_all["route_label"].dropna().unique().tolist())
 
-    # 1. KHỐI TIÊU ĐỀ & BỘ LỌC 1 HÀNG GỌN GÀNG
+    # 1. KHỐI TIÊU ĐỀ & BỘ LỌC 1 HÀNG GỌN GÀNG (mặc định chỉ tính nhật ký thực tế)
     with st.container(border=True):
         st.markdown(
             _card_header_html(
@@ -81,12 +85,13 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
         with f3:
             source_filter = st.selectbox(
                 "Nguồn nhật ký",
-                ["all", "real", "demo_sample"],
+                ["real", "all", "demo_sample"],
                 format_func=lambda x: {
-                    "all": "Tất cả (Thực tế + Minh họa)",
-                    "real": "Chỉ nhật ký thực tế",
-                    "demo_sample": "Chỉ dữ liệu minh họa",
+                    "real": "Chỉ nhật ký của tôi (Thực tế)",
+                    "all": "Tất cả (Thực tế + Dữ liệu mẫu)",
+                    "demo_sample": "Chỉ xem dữ liệu mẫu minh họa",
                 }[x],
+                key="dash_source_filter",
             )
 
         use_date = st.checkbox("Lọc theo khoảng ngày", value=False)
@@ -108,17 +113,21 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
         route_label=label_filter,
         data_source=source_filter,
     )
+    if df_filtered.empty and source_filter == "real" and (df_all["data_source"] == "demo_sample").any():
+        st.info("Bạn chưa có chuyến đi thực tế nào. Bật dữ liệu mẫu bên dưới nếu muốn xem thử biểu đồ minh họa.")
+        st.button("👁️ Xem thử với dữ liệu mẫu minh họa", on_click=_enable_demo_stats_view, width="stretch")
+
     metrics = compute_dashboard_metrics(df_filtered)
 
     # Chuẩn bị chuỗi hiển thị sắc nét cho 4 thẻ KPI hàng đầu
-    month_lbl = f"T{metrics['current_month_label']}" if metrics["current_month_label"] else "Trong kỳ"
+    month_lbl = f"Tháng {metrics['current_month_label']}" if metrics["current_month_label"] else "Trong kỳ"
     month_min = metrics["current_month_minutes"]
     month_time_str = (
-        f"{month_min / 60:.1f} giờ ({month_min:.0f}p)"
+        f"{month_min / 60:.1f} giờ ({round(month_min)} phút)"
         if month_min >= 60
-        else f"{month_min:.0f} phút"
+        else f"{round(month_min)} phút"
     )
-    avg_delta_str = f"{metrics['avg_delta_minutes']:+.1f}p" if metrics["avg_delta_minutes"] is not None else "—"
+    avg_delta_str = f"{round(metrics['avg_delta_minutes']):+d} phút" if metrics["avg_delta_minutes"] is not None else "—"
     total_fare_str = f"{metrics['total_actual_fare_vnd']:,} đ".replace(",", ".")
     avg_daily_str = (
         f"TB {metrics['avg_daily_fare_vnd']:,} đ/ngày".replace(",", ".")
@@ -130,13 +139,13 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
     else:
         fare_sub = avg_daily_str
 
-    on_time_str = f"{metrics['on_time_rate_pct']:.1f}%" if metrics["on_time_rate_pct"] is not None else "—"
+    on_time_str = f"{round(metrics['on_time_rate_pct'])}%" if metrics["on_time_rate_pct"] is not None else "—"
     on_time_sub = (
         f"{metrics['on_time_count']}/{metrics['evaluated_punctuality_count']} chuyến kịp giờ"
         if metrics["evaluated_punctuality_count"] > 0
         else "Chưa đủ chuyến đánh giá"
     )
-    med_str = f"{metrics['median_actual_minutes']:.1f} phút" if metrics["median_actual_minutes"] is not None else "—"
+    med_str = f"{round(metrics['median_actual_minutes'])} phút" if metrics["median_actual_minutes"] is not None else "—"
 
     # 2. HÀNG 4 THẺ KPI PHÂN MÀU NGỮ NGHĨA (Xanh Đồng Lúa · Xanh Đạt Chuẩn · Xanh Tin Cậy · Cam Đất)
     with st.container(key="sg_dash_kpis"):
@@ -155,7 +164,7 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
             help=f"{metrics['on_time_count']}/{metrics['evaluated_punctuality_count']} chuyến đến kịp giờ hẹn hoặc không trễ quá 3 phút so với dự kiến.",
         )
         k3.metric(
-            "Trung vị thời lượng",
+            "Thời lượng phổ biến",
             med_str,
             delta=f"Chênh lệch TB: {avg_delta_str}",
             delta_color="off",
@@ -179,7 +188,7 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
                     <div style="font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.02em">⚠️ Tuyến hay trễ nhất</div>
                     <div style="font-size:1.12rem;font-weight:800;margin-top:5px">{escape(str(md['route_key']))}</div>
                     <div style="font-size:13.5px;margin-top:4px">
-                        Trễ TB <b>+{md['avg_delta_minutes']:.1f} phút</b> · {md['late_trips']}/{md['total_trips']} chuyến trễ
+                        Trễ trung bình <b>+{round(md['avg_delta_minutes'])} phút</b> · {md['late_trips']}/{md['total_trips']} chuyến trễ
                     </div>
                 </div>
                 """,
@@ -190,7 +199,7 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 """
                 <div class="sg-insight-card">
                     <div style="font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.02em">✅ Đúng giờ ổn định</div>
-                    <div style="font-size:14px;margin-top:6px">Chưa ghi nhận tuyến nào có xu hướng trễ trung bình dương.</div>
+                    <div style="font-size:14px;margin-top:6px">Chưa ghi nhận tuyến nào thường xuyên bị trễ.</div>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -198,14 +207,14 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
     with ins2:
         bw = metrics["best_time_window"]
         if bw:
-            delta_s = f" ({bw['avg_delta_minutes']:+.1f}p vs dự kiến)" if bw["avg_delta_minutes"] is not None else ""
+            delta_s = f" ({round(bw['avg_delta_minutes']):+d} phút so với dự kiến)" if bw["avg_delta_minutes"] is not None else ""
             st.markdown(
                 f"""
                 <div class="sg-insight-card">
-                    <div style="font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.02em">⚡ Khung giờ hiệu quả nhất</div>
+                    <div style="font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.02em">⚡ Khung giờ đi nhanh nhất</div>
                     <div style="font-size:1.08rem;font-weight:800;margin-top:5px">{escape(str(bw['time_window']))}</div>
                     <div style="font-size:13.5px;margin-top:4px">
-                        TB <b>{bw['avg_actual_minutes']:.1f} phút</b>{delta_s} · {bw['trips']} chuyến
+                        Trung bình <b>{round(bw['avg_actual_minutes'])} phút</b>{delta_s} · {bw['trips']} chuyến
                     </div>
                 </div>
                 """,
@@ -215,8 +224,8 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
             st.markdown(
                 """
                 <div class="sg-insight-card">
-                    <div style="font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.02em">⚡ Khung giờ hiệu quả</div>
-                    <div style="font-size:14px;margin-top:6px">Chưa đủ dữ liệu để đánh giá khung giờ hiệu quả nhất.</div>
+                    <div style="font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.02em">⚡ Khung giờ đi nhanh nhất</div>
+                    <div style="font-size:14px;margin-top:6px">Chưa đủ dữ liệu để đánh giá khung giờ đi nhanh nhất.</div>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -274,7 +283,7 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
             st.markdown(
                 _card_header_html(
                     "💳 Chi phí thực trả theo tuần",
-                    "Tổng hợp vé thực trả (VNĐ) theo từng tuần ISO",
+                    "Tổng hợp vé thực trả (VNĐ) theo từng tuần",
                     pill=f"Tổng: {total_fare_str}",
                 ),
                 unsafe_allow_html=True,
@@ -401,7 +410,7 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
         st.markdown(
             _card_header_html(
                 "🎯 Kiểm chứng: Vì sao chọn giờ xuất phát này?",
-                "Thay đổi giờ cần có mặt hoặc chuyển chế độ Ngày thường / Đi thi để đối chiếu trực tiếp với lịch sử",
+                "Thay đổi giờ cần có mặt hoặc chuyển chế độ Ngày thường / Đi sớm cho chắc để đối chiếu trực tiếp với lịch sử",
                 pill=f"{len(completed_df)} chuyến hoàn tất",
                 pill_variant="is-gold",
             ),
@@ -451,7 +460,7 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 check_mode = st.radio(
                     "Chế độ gợi ý",
                     ["normal", "exam"],
-                    format_func=lambda m: "Ngày thường (P50)" if m == "normal" else "Hôm nay đi thi (P90)",
+                    format_func=lambda m: "Ngày thường" if m == "normal" else "Đi sớm cho chắc",
                     horizontal=True,
                     key="dash_check_mode",
                 )
@@ -488,7 +497,7 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
                             để kịp có mặt lúc <b>{check_time:%H:%M}</b>
                         </div>
                         <div style="font-size:13.5px;font-weight:600">
-                            {escape(str(advice['metric_name']))}: <b>{advice['chosen_minutes']:.1f} phút</b> · n={advice['sample_count']}
+                            {escape(str(advice['metric_name']))}: <b>{round(advice['chosen_minutes'])} phút</b> · n={advice['sample_count']}
                         </div>
                     </div>
                     <div style="font-size:13px;margin-top:4px;opacity:0.9">{escape(str(advice['basis_label']))}</div>
@@ -504,8 +513,8 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
         else:
             st.info("Cần có chuyến đã hoàn tất trong bộ lọc để giải thích giờ xuất phát.")
 
-    # 7. KHỐI HỌC MÁY MỞ RỘNG (RIDGE REGRESSION VS BASELINE TRUNG VỊ)
-    with st.container(border=True):
+    # 7. KHỐI THÔNG TIN KỸ THUẬT (HỒI QUY RIDGE VS BASELINE TRUNG VỊ)
+    with st.expander("🔧 Thông tin kỹ thuật (Độ chính xác dự đoán thời gian)", expanded=False):
         ml_res = evaluate_duration_regression(completed_df)
         st.markdown(
             _card_header_html(
@@ -524,12 +533,12 @@ def render_dashboard_page(engine: Engine, current_user: dict[str, Any]) -> None:
         else:
             st.success(ml_res["message"])
             mc1, mc2, mc3 = st.columns(3)
-            mc1.metric("MAE Hồi quy (Ridge)", f"{ml_res['mae_ml']:.2f} phút")
-            mc2.metric("MAE Baseline Trung vị", f"{ml_res['mae_baseline_median']:.2f} phút")
-            mc3.metric("Chênh lệch MAE", f"{ml_res['improvement_minutes']:+.2f} phút")
+            mc1.metric("Sai số mô hình (Ridge)", f"{ml_res['mae_ml']:.2f} phút")
+            mc2.metric("Sai số cách tính trung vị", f"{ml_res['mae_baseline_median']:.2f} phút")
+            mc3.metric("Mức cải thiện", f"{ml_res['improvement_minutes']:+.2f} phút")
             st.caption(
-                f"Tách theo thời gian: {ml_res['train_count']} chuyến trước huấn luyện → "
-                f"{ml_res['test_count']} chuyến ghi nhận về sau kiểm thử."
+                f"Đánh giá theo thời gian: {ml_res['train_count']} chuyến trước để học → "
+                f"{ml_res['test_count']} chuyến sau để kiểm tra."
             )
 
     # 8. GHI CHÚ MINH BẠCH QUY TẮC TÍNH TOÁN

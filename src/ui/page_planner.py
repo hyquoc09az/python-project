@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
@@ -20,15 +21,18 @@ from src.services.route_planner import (
 from src.services.trip_manager import (
     create_planned_trip,
     format_fare_display,
+    get_trip,
     list_saved_routes,
     save_favorite_route,
 )
 from src.ui.explain_chart import build_departure_explanation_figure
 from src.services.service_hours import check_legs
+from src.services.user_places import PLACE_CATEGORY_ICONS, list_favorite_places
+from src.services.walking import distance
 from src.ui.address_planner import render_address
 from src.ui.itinerary import render_journey, render_ml_coaching_card
 from src.ui.searchable_select import searchable_select
-from src.ui.theme import get_tokens
+from src.ui.theme import get_tokens, push_action_popup, show_action_popup_now
 
 
 @st.cache_resource
@@ -162,11 +166,36 @@ def _journey_time(clock, now, default_date, arrival, suffix):
     return moment
 
 
+def _go_to_my_trips() -> None:
+    st.session_state["nav_page"] = "my_trips"
+
+
+def _nearest_stop_code(lat: float, lon: float, stops_list: list[dict[str, Any]]) -> str | None:
+    best_code = None
+    best_dist = float("inf")
+    for s in stops_list:
+        if s.get("lat") is None or s.get("lon") is None:
+            continue
+        d = distance((lat, lon), (float(s["lat"]), float(s["lon"])))
+        if d < best_dist:
+            best_dist = d
+            best_code = s["stop_code"]
+    return best_code
+
+
 def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
     """Trang Lập hành trình — bố cục một cột ưu tiên điện thoại."""
     now = now_vn().replace(second=0, microsecond=0)
-    source = st.segmented_control("Tìm theo", ["Địa chỉ", "Ga và trạm quen thuộc"],
-                                  default="Địa chỉ", selection_mode="single", label_visibility="collapsed")
+    if "planner_source_override" in st.session_state:
+        st.session_state["planner_source_mode"] = st.session_state.pop("planner_source_override")
+    st.session_state.setdefault("planner_source_mode", "Địa chỉ")
+    source = st.segmented_control(
+        "Tìm theo",
+        ["Địa chỉ", "Ga và trạm quen thuộc"],
+        selection_mode="single",
+        label_visibility="collapsed",
+        key="planner_source_mode",
+    )
     clock = st.radio("Thời gian", ("Đi ngay", "Xuất phát lúc", "Đến trước"), horizontal=True,
                      label_visibility="collapsed", key="planner_clock")
     backwards = clock == "Đến trước"
@@ -175,14 +204,6 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
         if moment is not None:
             render_address(engine, current_user, moment, backwards, clock, now)
         return
-
-    planner_flash = st.session_state.pop("planner_flash", None)
-    if planner_flash:
-        lvl, msg = planner_flash
-        if lvl == "success":
-            st.success(msg)
-        else:
-            st.info(msg)
 
     stops_list = list_routable_stops(engine)
     if not stops_list:
@@ -208,9 +229,13 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
 
     if saved_list:
         fav_options = {"— Tự chọn trạm —": None}
+        quick_saved_id = st.session_state.pop("planner_quick_saved_id", None)
         for sr in saved_list:
-            fav_options[f"⭐ {sr['label']} ({sr['origin_name']} → {sr['dest_name']})"] = sr
-        picked_fav_key = st.selectbox("Hành trình quen thuộc", list(fav_options.keys()))
+            opt_lbl = f"⭐ {sr['label']} ({sr['origin_name']} → {sr['dest_name']})"
+            fav_options[opt_lbl] = sr
+            if quick_saved_id is not None and int(sr["id"]) == int(quick_saved_id):
+                st.session_state["planner_picked_fav_key"] = opt_lbl
+        picked_fav_key = st.selectbox("Hành trình quen thuộc", list(fav_options.keys()), key="planner_picked_fav_key")
         picked_fav = fav_options[picked_fav_key]
         if picked_fav is not None:
             saved_route_id = int(picked_fav["id"])
@@ -226,6 +251,30 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
     fav_scope = str(saved_route_id or "custom")
     o_key = f"planner_origin_{fav_scope}"
     d_key = f"planner_dest_{fav_scope}"
+
+    # Liên thông Địa điểm quen thuộc (favorite_places) sang trạm gần nhất trong chế độ Ga & trạm
+    fav_places = [
+        fp for fp in list_favorite_places(engine, int(current_user["id"]))
+        if fp.get("lat") is not None and fp.get("lon") is not None
+    ]
+    if fav_places:
+        with st.expander(f"📍 Chọn nhanh từ địa điểm quen đã lưu ({len(fav_places)})", expanded=False):
+            for fp in fav_places:
+                near_code = _nearest_stop_code(float(fp["lat"]), float(fp["lon"]), stops_list)
+                if not near_code or near_code not in stop_labels:
+                    continue
+                icon = PLACE_CATEGORY_ICONS.get(fp.get("category", "other"), "📍")
+                c_fp, c_b1, c_b2 = st.columns([3, 1.3, 1.3], vertical_alignment="center")
+                with c_fp:
+                    st.caption(f"{icon} **{fp['label']}** → gần *{stop_labels[near_code]}*")
+                with c_b1:
+                    if st.button("Đặt điểm đi", key=f"pl_fp_o_{fp['id']}_{fav_scope}", width="stretch"):
+                        st.session_state[o_key] = near_code
+                        st.rerun()
+                with c_b2:
+                    if st.button("Đặt điểm đến", key=f"pl_fp_d_{fp['id']}_{fav_scope}", width="stretch"):
+                        st.session_state[d_key] = near_code
+                        st.rerun()
 
     def _swap_stops() -> None:
         o_val = st.session_state.get(o_key)
@@ -264,7 +313,7 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
     if backwards:
         travel_mode_choice = st.radio(
             "Chế độ gợi ý giờ xuất phát", options=["normal", "exam"],
-            format_func=lambda m: "Ngày thường" if m == "normal" else "Đi thi · dự phòng thêm",
+            format_func=lambda m: "Ngày thường" if m == "normal" else "Đi sớm cho chắc (khám bệnh / hẹn quan trọng)",
             horizontal=True,
         )
 
@@ -285,13 +334,13 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
             value=True,
         )
         use_bayes_delay = st.checkbox(
-            "Bật ước tính độ trễ xe buýt Naive Bayes (Dữ liệu mô phỏng)",
+            "Dự phòng thêm nếu xe buýt có thể trễ (dữ liệu mô phỏng)",
             value=False,
         )
         period = "morning_peak"
         weather = "rain"
         if use_bayes_delay:
-            st.caption("⚠️ Nhãn: **Dữ liệu mô phỏng** (tập `do_tre_xe_buyt_mo_phong.csv`, không phải log thực tế).")
+            st.caption("⚠️ Số liệu mô phỏng tham khảo (không phải dữ liệu trực tiếp từ xe buýt).")
             c1, c2 = st.columns(2)
             with c1:
                 period = st.selectbox(
@@ -373,7 +422,7 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
             key=f"planner_opt_{fav_scope}_{origin_code}_{dest_code}_{payment_method}",
             format_func=lambda i: (
                 f"{options[i]['merged_label']} — "
-                f"{options[i]['minutes']:.1f} phút | "
+                f"{math.ceil(options[i]['minutes'])} phút | "
                 f"{format_fare_display(options[i]['fare_vnd'])} | "
                 f"{options[i]['transfers']} lần chuyển"
             ),
@@ -426,15 +475,35 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
                 deduplicate=True,
             )
             if created_trip.get("already_existed"):
-                st.info(
-                    f"Chuyến dự kiến #{created_trip['id']} đã được lưu trước đó — "
-                    "mở tab 'Chuyến của tôi' để bấm Bắt đầu chuyến."
+                push_action_popup(
+                    "info",
+                    f"Chuyến dự kiến #{created_trip['id']} đã được lưu trước đó — mở mục 'Chuyến của tôi' để bấm Bắt đầu chuyến.",
+                    title="ℹ️ Chuyến đã lưu trước đó",
+                    nav_page="my_trips",
+                    nav_label="🚌 Mở Chuyến của tôi",
                 )
             else:
-                st.success(
-                    f"Đã lưu chuyến #{created_trip['id']} vào Chuyến của tôi! "
-                    "Vào mục 'Chuyến của tôi' để bấm Bắt đầu chuyến khi xuất phát."
+                push_action_popup(
+                    "success",
+                    f"Đã lưu chuyến #{created_trip['id']} vào Chuyến của tôi! Mở mục 'Chuyến của tôi' để bấm Bắt đầu chuyến khi xuất phát.",
+                    title="💾 Đã lưu chuyến dự kiến",
+                    nav_page="my_trips",
+                    nav_label="🚌 Mở Chuyến của tôi",
                 )
+            st.session_state["planner_last_saved_id"] = created_trip["id"]
+            st.rerun()
+        last_saved_id = st.session_state.get("planner_last_saved_id")
+        if last_saved_id:
+            live_trip = get_trip(engine, int(current_user["id"]), int(last_saved_id))
+            if live_trip is not None and live_trip.get("status") == "planned":
+                st.button(
+                    "🚌 Mở Chuyến của tôi để bấm Bắt đầu",
+                    key="planner_open_mytrips",
+                    on_click=_go_to_my_trips,
+                    width="stretch",
+                )
+            else:
+                st.session_state.pop("planner_last_saved_id", None)
     with btn_col2:
         with st.popover("⭐ Lưu hành trình quen thuộc", width="stretch"):
             default_fav_label = f"{result['start_name']} → {result['goal_name']}"
@@ -445,7 +514,7 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
             )
             if st.button("Xác nhận lưu", key="btn_save_fav_confirm", width="stretch"):
                 try:
-                    save_favorite_route(
+                    saved_fav = save_favorite_route(
                         engine=engine,
                         user_id=current_user["id"],
                         label=fav_label,
@@ -455,14 +524,21 @@ def render_planner_page(engine: Engine, current_user: dict[str, Any]) -> None:
                         payment_method=payment_method,
                         default_arrival_time=target_time.strftime("%H:%M"),
                         route_signature=selected_opt["route_signature"],
+                        deduplicate=True,
                     )
-                    st.session_state["planner_flash"] = (
-                        "success",
-                        f"Đã lưu hành trình quen thuộc '{fav_label}'!",
+                    existed_fav = bool(saved_fav.get("already_existed"))
+                    push_action_popup(
+                        "info" if existed_fav else "success",
+                        (
+                            f"Chuyến này (**{saved_fav['label']}**) đã được lưu trong Hành trình quen thuộc trước đó!"
+                            if existed_fav
+                            else f"Đã lưu hành trình quen thuộc **{saved_fav['label']}** thành công!"
+                        ),
+                        title="⭐ Thông báo lưu hành trình",
                     )
                     st.rerun()
                 except ValueError as exc:
-                    st.error(str(exc))
+                    show_action_popup_now("error", str(exc), title="⚠️ Không thể lưu hành trình")
 
     if backwards:
         with st.expander("Vì sao chọn giờ này?"):

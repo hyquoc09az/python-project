@@ -18,6 +18,7 @@ from src.services.auth import (
     get_user_by_id,
     verify_session_token,
 )
+from src.ui.theme import push_action_popup, show_action_popup_now
 
 _AUTH_STORAGE_KEY = "sg_auth_token"
 
@@ -213,17 +214,27 @@ def render_auth_forms(engine: Engine) -> None:
 
         with tab_login:
             with st.form("login_form", clear_on_submit=False):
-                username = st.text_input("Tên đăng nhập", placeholder="huy hoặc hoang")
-                password = st.text_input("Mật khẩu", type="password", placeholder="Nhập mật khẩu")
+                username = st.text_input("Tên đăng nhập", placeholder="Ví dụ: huy hoặc hoang")
+                password = st.text_input("Mật khẩu hoặc mã PIN", type="password", placeholder="Nhập mật khẩu / mã PIN")
                 submitted = st.form_submit_button("Đăng nhập", type="primary", width="stretch")
                 if submitted:
                     user = authenticate_user(engine, username, password)
                     if user is None:
-                        st.error("Sai tên đăng nhập hoặc mật khẩu.")
+                        show_action_popup_now(
+                            "error",
+                            "Sai tên đăng nhập hoặc mật khẩu. Hãy kiểm tra lại chữ hoa/chữ thường.",
+                            title="❌ Đăng nhập chưa thành công",
+                        )
                     else:
                         _activate_user_session(engine, user["id"])
-                        st.success(f"Xin chào {user['display_name']}!")
+                        push_action_popup("success", f"Xin chào {user['display_name']}!", title="👋 Đăng nhập thành công")
                         st.rerun()
+
+            with st.expander("❓ Quên mật khẩu hoặc cần hỗ trợ đăng nhập?", expanded=False):
+                st.write(
+                    "Ứng dụng lưu mật khẩu dạng mã hóa an toàn để bảo vệ nhật ký chuyến đi của bạn nên không tự đọc lại được mật khẩu cũ. "
+                    "Nếu bạn quên mật khẩu hoặc mã PIN, bạn có thể chuyển sang tab **Tạo tài khoản mới** để tạo nhanh tài khoản mới bằng số điện thoại hoặc tên quen thuộc."
+                )
 
             huy_pw = _secret_demo_password("huy_password", "DEMO_HUY_PASSWORD", "huy123")
             hoang_pw = _secret_demo_password("hoang_password", "DEMO_HOANG_PASSWORD", "hoang123")
@@ -242,18 +253,26 @@ def render_auth_forms(engine: Engine) -> None:
 
         with tab_register:
             with st.form("register_form", clear_on_submit=True):
-                new_user = st.text_input("Tên đăng nhập mới", placeholder="vd: sinhvien01")
-                new_name = st.text_input("Tên hiển thị", placeholder="vd: Nguyễn Văn A")
-                new_pw = st.text_input("Mật khẩu (tối thiểu 4 ký tự)", type="password")
+                new_user = st.text_input("Tên đăng nhập mới (viết liền, không dấu)", placeholder="vd: bacba hoặc minhanh")
+                new_name = st.text_input("Tên hiển thị", placeholder="vd: Bác Ba hoặc Cô Minh Anh")
+                new_pw = st.text_input(
+                    "Mật khẩu hoặc mã PIN (tối thiểu 4 ký tự)",
+                    type="password",
+                    placeholder="Ví dụ: 4 số dễ nhớ hoặc mật khẩu",
+                )
                 reg_btn = st.form_submit_button("Đăng ký tài khoản", type="primary", width="stretch")
                 if reg_btn:
                     try:
                         created = create_user(engine, new_user, new_name, new_pw)
                         _activate_user_session(engine, created["id"])
-                        st.success(f"Đã tạo tài khoản {created['display_name']} và tự động đăng nhập.")
+                        push_action_popup(
+                            "success",
+                            f"Đã tạo tài khoản {created['display_name']} thành công! Chào mừng bạn đến với Sài Gòn – Di Chuyển Xanh.",
+                            title="🎉 Tạo tài khoản thành công",
+                        )
                         st.rerun()
                     except ValueError as exc:
-                        st.error(str(exc))
+                        show_action_popup_now("error", str(exc), title="⚠️ Không thể tạo tài khoản")
 
 
 def render_auth_gate(engine: Engine) -> dict[str, Any] | None:

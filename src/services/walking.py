@@ -1,6 +1,7 @@
 """Tìm địa chỉ khi người dùng gửi truy vấn và chỉ đường đi bộ qua OSRM foot."""
 from __future__ import annotations
 
+import json
 import math
 import os
 import re
@@ -12,6 +13,7 @@ from urllib.parse import urlencode, urlsplit
 
 import requests
 
+from src.data_catalog import SAMPLE_DIR
 from src.services.service_hours import rows
 
 GEOCODER = os.getenv("GEOCODER_URL", "https://photon.komoot.io/api/")
@@ -75,16 +77,90 @@ def normalize(value):
     return " ".join(re.findall("[a-z0-9]+", "".join(c for c in text if not unicodedata.combining(c))))
 
 
+_POPULAR_LANDMARKS: tuple[tuple[str, tuple[float, float]], ...] = (
+    ("Chợ Bến Thành · Quận 1", (10.7725, 106.6980)),
+    ("Dinh Độc Lập · Quận 1", (10.7770, 106.6953)),
+    ("Nhà thờ Đức Bà · Quận 1", (10.7798, 106.6990)),
+    ("Phố đi bộ Nguyễn Huệ · Quận 1", (10.7739, 106.7037)),
+    ("Bệnh viện Chợ Rẫy · 201B Nguyễn Chí Thanh · Quận 5", (10.7576, 106.6596)),
+    ("Bệnh viện Đại học Y Dược · 215 Hồng Bàng · Quận 5", (10.7554, 106.6644)),
+    ("Bệnh viện Nhân dân 115 · 527 Sư Vạn Hạnh · Quận 10", (10.7725, 106.6656)),
+    ("Bệnh viện Từ Dũ · 284 Cống Quỳnh · Quận 1", (10.7688, 106.6860)),
+    ("Bệnh viện Ung Bướu · Quận Bình Thạnh", (10.8037, 106.6941)),
+    ("Sân bay Tân Sơn Nhất · Quận Tân Bình", (10.8188, 106.6588)),
+    ("Bến xe Miền Đông mới · TP Thủ Đức", (10.8795, 106.8141)),
+    ("Bến xe Miền Tây · Quận Bình Tân", (10.7412, 106.6186)),
+    ("Landmark 81 · Vinhomes Central Park · Bình Thạnh", (10.7950, 106.7218)),
+    ("Bến tàu thủy Bình An · TP Thủ Đức", (10.7916, 106.7289)),
+)
+
+
 @lru_cache(maxsize=1)
 def _places():
-    result = []
+    result: list[tuple[str, str, tuple[float, float], int]] = []
+    # 1. 14 ga Metro số 1 (ưu tiên cao khi tìm theo tên ga)
+    metro_path = SAMPLE_DIR / "metro_14_ga.geojson"
+    if metro_path.exists():
+        try:
+            metro_data = json.loads(metro_path.read_text(encoding="utf-8"))
+            for feat in metro_data.get("features", []):
+                props = feat.get("properties", {})
+                coords = feat.get("geometry", {}).get("coordinates", [])
+                name = str(props.get("name") or "").strip()
+                if name and len(coords) >= 2:
+                    label = f"Ga Metro {name} · Tuyến Metro số 1"
+                    result.append((normalize(label), label, (float(coords[1]), float(coords[0])), 0))
+        except (OSError, ValueError, TypeError):
+            pass
+
+    # 2. Địa danh, bệnh viện, bến xe phổ biến tại TP.HCM
+    for label, pt in _POPULAR_LANDMARKS:
+        result.append((normalize(label), label, pt, 1))
+
+    # 3. Các trạm xe buýt đang khai thác
     for row in rows("stops.csv"):
         if (row.get("Status") or "").strip() != "Đang khai thác":
             continue
         addr = " ".join([row["AddressNo"], row["Street"]]).strip()
         label = " · ".join(filter(None, [row["Name"], addr, row["Zone"]]))
-        result.append((normalize(label), "Trạm " + label, (float(row["Lat"]), float(row["Lng"]))))
+        result.append((normalize(label), "Trạm " + label, (float(row["Lat"]), float(row["Lng"])), 2))
     return result
+
+
+def _match_local_places(key: str, limit: int = 8) -> list[tuple[str, tuple[float, float]]]:
+    """Ưu tiên khớp nguyên cụm từ (tránh 'An Phú' khớp nhầm 'Tân Phú') và ưu tiên ga Metro / địa danh."""
+    boundary_hits: list[tuple[tuple[int, int, int], str, tuple[float, float]]] = []
+    substr_hits: list[tuple[tuple[int, int, int], str, tuple[float, float]]] = []
+    padded_key = f" {key} "
+    for text, label, pt, priority in _places():
+        padded_text = f" {text} "
+        if padded_key in padded_text:
+            pos = padded_text.find(padded_key)
+            boundary_hits.append(((0 if pos == 0 else 1, priority, len(label)), label, pt))
+        elif key in text:
+            substr_hits.append(((2, priority, len(label)), label, pt))
+    ranked = boundary_hits if boundary_hits else substr_hits
+    ranked.sort(key=lambda item: item[0])
+    return [(label, pt) for _, label, pt in ranked[:limit]]
+
+
+def describe_point(lat: float, lon: float) -> str:
+    """Mô tả dễ hiểu một tọa độ trên bản đồ dựa trên trạm hoặc địa danh gần nhất."""
+    best_label = None
+    best_dist = float("inf")
+    pt = (float(lat), float(lon))
+    for _, label, cand_pt, priority in _places():
+        d = distance(pt, cand_pt)
+        # Ưu tiên nhẹ địa danh / ga Metro khi khoảng cách gần tương đương
+        score = d + priority * 25.0
+        if score < best_dist:
+            best_dist = score
+            best_label = (label, d)
+    if best_label is not None and best_label[1] <= 1200:
+        short_name = best_label[0].split(" · ")[0].strip()
+        meters = max(10, round(best_label[1] / 10) * 10)
+        return f"Gần {short_name} (~{meters} m)"
+    return f"Vị trí trên bản đồ ({lat:.4f}, {lon:.4f})"
 
 
 def places(query, online=True):
@@ -95,7 +171,7 @@ def places(query, online=True):
         lat, lon = map(float, match.groups())
         if 10 <= lat <= 11.6 and 106 <= lon <= 107.7:
             return [(query, (lat, lon))], None
-        return [], "Tọa độ nằm ngoài vùng tìm kiếm TP.HCM."
+        return [], "Vị trí này nằm ngoài khu vực TP.HCM."
     key = normalize(query)
     if len(key) < 3:
         return [], "Nhập ít nhất 3 ký tự để tìm địa điểm."
@@ -113,11 +189,10 @@ def places(query, online=True):
                 if label and 10 <= lat <= 11.6 and 106 <= lon <= 107.7:
                     found.append((label, (lat, lon)))
         except (MapUnavailable, TypeError, ValueError, KeyError):
-            note = "Chưa kết nối được dịch vụ địa chỉ. Có thể tìm trạm có sẵn hoặc nhập vĩ độ, kinh độ."
+            note = "Chưa kết nối được bản đồ trực tuyến. Đang tìm theo các ga Metro, trạm xe buýt và địa danh có sẵn."
     if not found and online and not note:
-        note = "Chưa khớp địa chỉ trên bản đồ. Thử thêm phường hoặc chọn trạm gợi ý."
-    local = [(label, pt) for text, label, pt in _places() if key in text]
-    found.extend(sorted(local, key=lambda item: len(item[0]))[:8])
+        note = "Chưa khớp địa chỉ trên bản đồ. Thử thêm tên quận/phường hoặc chọn ga Metro, trạm gợi ý."
+    found.extend(_match_local_places(key, limit=8))
     return list(dict.fromkeys(found)), note
 
 
