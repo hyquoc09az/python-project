@@ -150,7 +150,40 @@ def _build_next_step_and_speech(legs: list[dict], begin, end_label: str, total_m
     return wf_head, wf_sub, speech_text, share_text
 
 
-def render_journey(option, stops=None):
+def render_map_pin_bar(map_state: dict | None, key_prefix: str, on_pick_location) -> None:
+    """Thanh tác vụ gọn một hàng dưới bản đồ để đặt tọa độ vừa chấm làm Điểm đi hoặc Điểm đến."""
+    if on_pick_location is None:
+        return
+    pin = (map_state or {}).get("last_clicked")
+    if not pin:
+        return
+    lat_f = float(pin["lat"])
+    lon_f = float(pin["lng"])
+    location = f"{lat_f:.6f}, {lon_f:.6f}"
+    place_obj = {"label": location, "lat": lat_f, "lon": lon_f}
+    with st.container(border=True):
+        c_loc, c_start, c_end = st.columns([2.1, 1.35, 1.35], vertical_alignment="center")
+        with c_loc:
+            st.markdown(f"📍 **Đã chấm:** `{location}`")
+        with c_start:
+            st.button(
+                "Đặt làm điểm đi",
+                key=f"{key_prefix}_pin_start",
+                on_click=on_pick_location,
+                args=("addr_start", location, place_obj),
+                width="stretch",
+            )
+        with c_end:
+            st.button(
+                "Đặt làm điểm đến",
+                key=f"{key_prefix}_pin_end",
+                on_click=on_pick_location,
+                args=("addr_end", location, place_obj),
+                width="stretch",
+            )
+
+
+def render_journey(option, stops=None, on_pick_location=None):
     legs = option["legs"]
     if not legs:
         st.info("Điểm đi và điểm đến trùng nhau.")
@@ -222,13 +255,15 @@ def render_journey(option, stops=None):
     render_voice_and_share_bar(speech_text, share_text, key_suffix=token, theme_mode=theme_mode)
 
     st.markdown("#### Bản đồ lộ trình")
-    st_folium(
+    allow_pick = on_pick_location is not None
+    map_state = st_folium(
         build_route_map(option, stops, theme_mode=theme_mode),
         width=None,
         height=435,
-        returned_objects=[],
+        returned_objects=["last_clicked"] if allow_pick else [],
         key=f"journey_{token}_{theme_mode}",
     )
+    render_map_pin_bar(map_state, f"journey_{token}", on_pick_location)
     st.caption(
         "A Điểm đi · B Điểm đến · Nút vàng = điểm chuyển tuyến · "
         "Chạm nút 🎯 góc dưới phải bản đồ để bật GPS bám theo trực tiếp."

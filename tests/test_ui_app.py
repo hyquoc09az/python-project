@@ -396,6 +396,44 @@ class AppUITests(unittest.TestCase):
         self.assertFalse(at2.exception, at2.exception)
         self.assertEqual(at2.session_state["auth_user_id"], huy["id"])
 
+    @patch("src.ui.page_planner.now_vn", return_value=datetime(2026, 12, 14, 8, 30, tzinfo=DEFAULT_TZ))
+    def test_ui_no_redundant_dest_select_and_always_on_map_pick(self, _now) -> None:
+        at = self._login("hoang", "hoang123")
+        # Bản đồ luôn hiển thị toàn thời gian nên không còn nút "Chọn từ bản đồ"
+        self.assertFalse(any("Chọn từ bản đồ" in b.label for b in at.button))
+
+        # Gửi truy vấn không kèm start_place/end_place -> không sinh selectbox thừa bên phải
+        self._submit_address(at, "280 an duong vuong", "ben xe buyt sai gon", online=False, seq=2)
+        self.assertFalse(at.exception, at.exception)
+        self.assertFalse(any(s.label in ("Chọn điểm đi", "Chọn điểm đến") for s in at.selectbox))
+        self.assertFalse(any("Chọn từ bản đồ" in b.label for b in at.button))
+        self.assertTrue(any("Bản đồ lộ trình" in m.value for m in at.markdown))
+
+        # Xóa 1 trong 2 ô địa điểm -> phải làm mới, xóa bỏ kế hoạch chuyến và bản đồ lộ trình cũ
+        at.session_state["addr_search_box"] = {
+            "draft": None,
+            "clear_field": {
+                "field": "end",
+                "start": at.session_state["addr_start"],
+                "end": "",
+                "start_place": at.session_state.get("addr_start_place"),
+                "end_place": None,
+                "seq": 4,
+            },
+        }
+        at.run()
+        self.assertFalse(at.exception, at.exception)
+        self.assertNotIn("address_query", at.session_state)
+        self.assertNotIn("address_result", at.session_state)
+        self.assertFalse(any("Bản đồ lộ trình" in m.value for m in at.markdown))
+
+        # city_map nhẹ gọn không phụ thuộc FastMarkerCluster ngoài
+        from src.ui.map_view import city_map
+
+        city_html = city_map().get_root().render()
+        self.assertNotIn("markercluster", city_html.lower())
+        self.assertIn("Metro số 1", city_html)
+
 
 if __name__ == "__main__":
     unittest.main()

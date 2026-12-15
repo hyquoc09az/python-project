@@ -266,6 +266,9 @@ _CSS = """
 .ps-online-wrap {
   margin-top: 12px;
 }
+.ps-online-wrap[hidden] {
+  display: none !important;
+}
 .ps-check-row {
   display: flex;
   align-items: flex-start;
@@ -516,6 +519,18 @@ export default function(component) {
     });
   }
 
+  function emitClearField(fieldName) {
+    if (mode !== "route") return;
+    setTriggerValue("clear_field", {
+      field: fieldName,
+      start: String(state.values.start || ""),
+      end: String(state.values.end || ""),
+      start_place: state.places.start || null,
+      end_place: state.places.end || null,
+      seq: Date.now(),
+    });
+  }
+
   fieldsContainer.replaceChildren();
   fieldSpecs.forEach((spec) => {
     const wrap = document.createElement("div");
@@ -729,10 +744,17 @@ export default function(component) {
     };
 
     input.oninput = () => {
+      const prevTrimmed = String(state.values[spec.name] || "").trim();
       state.lastFocused = spec.name;
       state.values[spec.name] = input.value;
       state.places[spec.name] = null;
       syncCounter();
+      if (mode === "route" && Boolean(data?.has_query) && prevTrimmed !== "" && input.value.trim() === "") {
+        if (debounceTimer) clearTimeout(debounceTimer);
+        closeDropdown();
+        emitClearField(spec.name);
+        return;
+      }
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(runSuggest, 260);
     };
@@ -766,7 +788,13 @@ export default function(component) {
     };
 
     clearBtn.onclick = () => {
+      const hadText = String(state.values[spec.name] || "").trim() !== "";
       setFieldValue("", null);
+      if (mode === "route" && Boolean(data?.has_query) && hadText) {
+        closeDropdown();
+        emitClearField(spec.name);
+        return;
+      }
       input.focus();
       runSuggest();
     };
@@ -935,14 +963,21 @@ def address_search_box(
     category_icons: dict[str, str],
     start_place: dict[str, Any] | None = None,
     end_place: dict[str, Any] | None = None,
+    has_query: bool = False,
     key: str = "addr_search_box",
-) -> tuple[dict[str, Any] | None, dict[str, Any] | None, dict[str, Any] | None, dict[str, Any] | None]:
+) -> tuple[
+    dict[str, Any] | None,
+    dict[str, Any] | None,
+    dict[str, Any] | None,
+    dict[str, Any] | None,
+    dict[str, Any] | None,
+]:
     """
-    Khung tìm Điểm đi / Điểm đến kèm nút đảo chiều ở cạnh bên, dải địa điểm quen phía dưới ô đến và gợi ý thật.
-    Trả về (submit_payload, draft_payload, swap_payload, toggle_fav_payload).
+    Khung tìm Điểm đi / Điểm đến kèm nút đảo chiều ở cạnh bên, dải địa điểm quen và gợi ý thật.
+    Trả về (submit_payload, draft_payload, swap_payload, toggle_fav_payload, clear_field_payload).
     """
     if _REGISTERED_COMPONENT is None:
-        return None, None, None, None
+        return None, None, None, None, None
 
     payload = {
         "comp_id": key,
@@ -950,6 +985,7 @@ def address_search_box(
         "max_chars": 180,
         "sync_seq": sync_seq,
         "online": online,
+        "has_query": bool(has_query),
         "geocoder_url": GEOCODER,
         "submit_label": "Tìm trạm và lộ trình",
         "submit_kind": "primary",
@@ -982,16 +1018,19 @@ def address_search_box(
         on_submit_change=_noop,
         on_swap_change=_noop,
         on_toggle_fav_change=_noop,
+        on_clear_field_change=_noop,
     )
     submit_val = getattr(res, "submit", None)
     draft_val = getattr(res, "draft", None)
     swap_val = getattr(res, "swap", None)
     toggle_fav_val = getattr(res, "toggle_fav", None)
+    clear_field_val = getattr(res, "clear_field", None)
     return (
         submit_val if isinstance(submit_val, dict) else None,
         draft_val if isinstance(draft_val, dict) else None,
         swap_val if isinstance(swap_val, dict) else None,
         toggle_fav_val if isinstance(toggle_fav_val, dict) else None,
+        clear_field_val if isinstance(clear_field_val, dict) else None,
     )
 
 

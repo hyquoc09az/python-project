@@ -7,7 +7,7 @@ from typing import Any
 
 import folium
 from branca.element import MacroElement
-from folium.plugins import FastMarkerCluster, Fullscreen
+from folium.plugins import Fullscreen
 from jinja2 import Template
 
 from src.services.service_hours import rows
@@ -521,36 +521,51 @@ def _pin(symbol, color, small=False, ink="#FFFFFF", border="#FFFFFF"):
 
 
 def city_map(theme_mode: str | None = None):
-    """Nhóm trạm đang khai thác trên trình duyệt theo bộ màu Urban Eco-Wayfinding."""
+    """Hiển thị bản đồ TP.HCM gồm tuyến Metro 1 và các trạm trung chuyển lớn (không phụ thuộc markercluster ngoài)."""
     active_mode = theme_mode or get_theme_mode()
     tk = get_tokens(active_mode)
     c = tk["colors"]
     bus_fill = c["brandPrimary"]
-    bus_ink = c["brandOnPrimary"]
     metro_fill = c["transitModes"]["metro"]["fill"]
     metro_ink = c["transitModes"]["metro"]["ink"]
 
     fmap = _base_map((10.778, 106.696), 13, theme_mode=active_mode)
-    data = [
-        [float(r["Lat"]), float(r["Lng"]), _map_text(r["Name"]), _map_text(r["Routes"]), _map_text(r["Street"])]
-        for r in rows("stops.csv")
-        if (r.get("Status") or "").strip() == "Đang khai thác"
+
+    active_stops = [
+        r for r in rows("stops.csv") if (r.get("Status") or "").strip() == "Đang khai thác"
     ]
-    callback = f"""
-    function (row) {{
-        const badge = L.divIcon({{className:'stop-dot',iconSize:[26,26],iconAnchor:[13,13],
-            html:'<div style="background:{bus_fill};color:{bus_ink};border:2px solid white;box-shadow:0 2px 5px rgba(15,23,42,0.35);border-radius:50%;text-align:center;line-height:22px"><i class="fa fa-bus"></i></div>'}});
-        return L.marker([row[0],row[1]], {{icon:badge,title:row[2]}})
-            .bindTooltip(row[2])
-            .bindPopup('<b>'+row[2]+'</b><br>'+row[4]+'<br><b style="color:{bus_fill}">'+row[3]+'</b>');
-    }}
-    """
-    cluster = f"""function (group) {{
-        return L.divIcon({{className:'stop-count',iconSize:[36,36],
-          html:'<div style="height:36px;line-height:30px;background:{bus_fill};color:{bus_ink};font-weight:800;text-align:center;border:3px solid {c["brandPrimarySoft"]};border-radius:50%">'+group.getChildCount()+'</div>'}});
-    }}"""
-    FastMarkerCluster(data, callback=callback, icon_create_function=cluster, max_cluster_radius=48,
-                      show_coverage_on_hover=False).add_to(fmap)
+    ranked_hubs = sorted(
+        active_stops,
+        key=lambda r: len([rt for rt in str(r.get("Routes") or "").split(",") if rt.strip()]),
+        reverse=True,
+    )
+    seen_cells: set[tuple[int, int]] = set()
+    hub_count = 0
+    for r in ranked_hubs:
+        lat = float(r["Lat"])
+        lon = float(r["Lng"])
+        cell = (round(lat * 250), round(lon * 250))
+        if cell in seen_cells:
+            continue
+        seen_cells.add(cell)
+        name = _map_text(r["Name"])
+        street = _map_text(r["Street"])
+        routes_txt = _map_text(r["Routes"])
+        folium.CircleMarker(
+            [lat, lon],
+            radius=5,
+            weight=2,
+            color=bus_fill,
+            fill=True,
+            fill_color="#FFFFFF",
+            fill_opacity=0.95,
+            tooltip=name,
+            popup=f"<b>{name}</b><br>{street}<br><b style='color:{bus_fill}'>{routes_txt}</b>",
+        ).add_to(fmap)
+        hub_count += 1
+        if hub_count >= 80:
+            break
+
     for route in load_osm_routes("metro")[:1]:
         folium.PolyLine(geometry_lines(route), color="#FFFFFF", weight=9, opacity=0.9).add_to(fmap)
         folium.PolyLine(geometry_lines(route), color=metro_fill, weight=5, tooltip="[M] Metro số 1").add_to(fmap)
